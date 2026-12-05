@@ -111,6 +111,9 @@ button.tag{cursor:pointer}button.tag:hover{color:var(--act)}
 .score .v span{font-size:var(--fs-2);font-family:'IBM Plex Mono',monospace}
 .score .why{font-size:var(--fs-2);color:var(--muted)}
 .spark{width:110px;height:30px;flex:none}
+.scores{grid-template-columns:repeat(5,minmax(0,1fr))!important}.scores>.card{grid-column:auto!important;padding:14px 16px}
+.scores .spark{width:72px;height:26px}.scores .score .v{flex-wrap:wrap;row-gap:0}
+.mais{margin-top:6px}
 /* insights */
 .ins{display:grid;grid-template-columns:4px 1fr auto;gap:0 14px;padding:13px 0;border-top:1px solid var(--line)}
 .ins:first-child{border-top:0}
@@ -176,6 +179,27 @@ button.tag{cursor:pointer}button.tag:hover{color:var(--act)}
 .tev.lab{background:var(--s2)}.tev.bio{background:var(--s1)}.tev.don{background:var(--red);width:15px;height:15px;line-height:15px}.tev.con{background:var(--s4);border-radius:2px;transform:translate(-50%,-50%) rotate(45deg);width:10px;height:10px}
 .chgb{width:22px;height:22px;line-height:20px;border-radius:50%;background:var(--panel-3);border:1px solid #46505C;color:var(--txt);font-family:'IBM Plex Mono',monospace;font-size:var(--fs-1);cursor:pointer;padding:0}
 .chgb.on,.chgb:hover{background:var(--act);border-color:var(--act);color:var(--on-act)}
+.vbars{display:flex;flex-direction:column;gap:6px}
+.vb{display:grid;grid-template-columns:150px 1fr 44px;gap:10px;align-items:center;font-size:var(--fs-2)}
+.vb.ind{opacity:.6}
+.vn{color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vn i{width:8px;height:8px;border-radius:2px;flex:none}
+.vt{position:relative;height:12px;background:var(--panel-2);border-radius:var(--r-pill);overflow:visible}
+.vf{position:absolute;left:0;top:0;bottom:0;border-radius:var(--r-pill)}
+.vm{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--txt);opacity:.7;border-radius:1px}
+.vv{text-align:right;color:var(--txt)}
+.heat{display:flex;flex-direction:column;gap:4px;overflow-x:auto}
+.hy{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:8px;min-width:560px}
+.hyl{font-size:var(--fs-2);color:var(--muted)}
+.hr{display:grid;grid-template-columns:repeat(53,1fr);gap:2px}
+.hr i{height:16px;border-radius:2px;display:block}
+.cal-wrap{overflow-x:auto}
+.cal{min-width:720px;display:flex;flex-direction:column;gap:4px}
+.crow{display:grid;grid-template-columns:120px 1fr 46px;gap:10px;align-items:center}
+.cn{font-size:var(--fs-2);color:var(--muted);white-space:nowrap;position:sticky;left:0;background:var(--panel);z-index:1;padding-right:6px}
+.cc{display:grid;grid-template-columns:repeat(91,1fr);gap:1px}
+.cc i{display:block;height:16px;border-radius:2px}
+.chd{height:14px}.cm{font-size:var(--fs-1);color:var(--faint);font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.cp{font-size:var(--fs-2);text-align:right}
 .bigv{display:flex;align-items:baseline;gap:8px;margin:4px 0 10px}.bigv b{font-size:var(--fs-6);font-weight:500;letter-spacing:-1px}
 .info{background:var(--panel-2);border-radius:var(--r-sm);padding:12px 14px;font-size:var(--fs-3);color:var(--muted)}
 .info b{color:var(--txt)}
@@ -229,7 +253,8 @@ ul.plain li{margin:3px 0}
   .scores{display:flex!important;overflow-x:auto;gap:8px!important;scrollbar-width:none;scroll-snap-type:x mandatory}
   .scores::-webkit-scrollbar{display:none}
   .scores>.card{flex:none;width:148px;grid-column:auto!important;padding:10px 12px;scroll-snap-align:start}
-  .scores .spark{display:none}.scores .score .v b{font-size:24px}
+  .scores .spark{display:none}
+  .vb{grid-template-columns:110px 1fr 38px}.scores .score .v b{font-size:24px}
   .tabbar{display:grid;position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(22,26,31,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);grid-template-columns:repeat(5,1fr);z-index:9}
   .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:var(--fs-1);color:var(--muted);background:none;border:0;cursor:pointer;min-height:48px}
   .tabbar button[aria-current=page]{color:var(--act)}
@@ -256,7 +281,7 @@ ul.plain li{margin:3px 0}
 </div>
 <nav class="tabbar" id="tabbar" aria-label="Grupos"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
-<div id="verFooter" hidden>Painel · v0.40</div>
+<div id="verFooter" hidden>Painel · v0.60</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
@@ -2534,6 +2559,11 @@ function trSonoHoje(ctl,now){const n=ctl&&ctl.noites?ctl.noites[dayKey(now)]:nul
 })();
 </script>
 
+<!-- Fichas e catálogo de exercícios do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
+<script type="application/json" id="trk-fichas">
+{"formato":"tracker-fichas","versao_formato":2,"vigente_desde":"2026-12-01","origem":"Transcrito das capturas do app antigo (referencias/fotos_app_antigo/treino_A|B|C.jpeg) em 02/12/2026; conferido série a série contra a tabela §10 do Guia-Base (C7 panturrilha corrigida de 2 para 3 séries).","mapa":"Papel por músculo: 1 = série direta, 0.5 = indireta, ausente = 0 (séries fracionadas, Pelland 2026, grau A; regras da revisão 12/2026 §5.3, sem EMG — Vigotsky 2022). classe = I–IV do Guia §9.2. alongado = trabalha o músculo principal em comprimento longo. O músculo principal é o primeiro com papel 1 e define o grupo de cor. ancora = exercício do teste de prontidão (Guia §9.4). Proposta de 02/12/2026, a conferir com o Davir (roadmap, pergunta 3).","grupos":{"peito":{"nome":"Peito","cor":"#E07BB0"},"costas":{"nome":"Costas","cor":"#00A78B"},"ombro_antlat":{"nome":"Ombros (ant/lat)","cor":"#C267BF"},"ombro_post":{"nome":"Ombros (posterior)","cor":"#8E7CE0"},"biceps":{"nome":"Bíceps","cor":"#5BB8C9"},"triceps":{"nome":"Tríceps","cor":"#D1740D"},"quadriceps":{"nome":"Quadríceps","cor":"#AD8B00"},"posteriores":{"nome":"Posteriores de coxa","cor":"#B97A4E"},"gluteos":{"nome":"Glúteos","cor":"#D08C9A"},"panturrilhas":{"nome":"Panturrilhas","cor":"#7FA65A"},"abdomen":{"nome":"Abdômen","cor":"#8A93A0"}},"musculos":{"peito":{"nome":"Peito","grupo":"peito"},"costas":{"nome":"Costas","grupo":"costas"},"trapezio_meio":{"nome":"Trapézio médio","grupo":"costas"},"deltoide_anterior":{"nome":"Deltoide anterior","grupo":"ombro_antlat"},"deltoide_medial":{"nome":"Deltoide medial","grupo":"ombro_antlat"},"deltoide_posterior":{"nome":"Deltoide posterior","grupo":"ombro_post"},"biceps":{"nome":"Bíceps","grupo":"biceps"},"triceps":{"nome":"Tríceps","grupo":"triceps"},"antebraco":{"nome":"Antebraço","grupo":"biceps"},"quadriceps":{"nome":"Quadríceps","grupo":"quadriceps"},"isquios":{"nome":"Posteriores de coxa","grupo":"posteriores"},"gluteo":{"nome":"Glúteo","grupo":"gluteos"},"adutores":{"nome":"Adutores","grupo":"quadriceps"},"abdutores":{"nome":"Abdutores","grupo":"gluteos"},"panturrilha":{"nome":"Panturrilha","grupo":"panturrilhas"},"abdomen":{"nome":"Abdômen","grupo":"abdomen"},"eretores":{"nome":"Eretores da espinha","grupo":"posteriores"}},"exercicios":{"puxada_media_supinada":{"nome":"Puxada Média com Pegada Supinada","classe":"II","alongado":false,"musculos":{"costas":1,"biceps":0.5,"trapezio_meio":0.5}},"supino_reto_maquina":{"nome":"Supino Reto na Máquina","classe":"II","alongado":false,"musculos":{"peito":1,"deltoide_anterior":0.5,"triceps":0.5}},"cadeira_extensora":{"nome":"Cadeira Extensora","classe":"III","alongado":true,"musculos":{"quadriceps":1}},"rosca_maquina_45_supinada":{"nome":"Rosca na Máquina 45° com Pegada Supinada","classe":"IV","alongado":false,"musculos":{"biceps":1,"antebraco":0.5}},"panturrilha_sentado":{"nome":"Panturrilha Sentado","classe":"IV","alongado":false,"musculos":{"panturrilha":1}},"abdominal_maquina":{"nome":"Abdominal na Máquina","classe":"IV","alongado":false,"musculos":{"abdomen":1}},"peck_deck_invertido":{"nome":"Peck Deck Invertido","classe":"IV","alongado":false,"musculos":{"deltoide_posterior":1,"trapezio_meio":0.5}},"triceps_maquina":{"nome":"Tríceps na Máquina","classe":"IV","alongado":false,"musculos":{"triceps":1}},"elevacao_lateral_polia":{"nome":"Elevação Lateral na Polia","classe":"IV","alongado":false,"musculos":{"deltoide_medial":1}},"supino_reto_barra":{"nome":"Supino Reto com Barra","classe":"I","alongado":false,"musculos":{"peito":1,"deltoide_anterior":0.5,"triceps":0.5}},"cadeira_flexora":{"nome":"Cadeira Flexora","classe":"III","alongado":true,"musculos":{"isquios":1}},"desenvolvimento_maquina":{"nome":"Desenvolvimento na Máquina","classe":"II","alongado":false,"musculos":{"deltoide_anterior":1,"deltoide_medial":0.5,"triceps":0.5}},"leg_press_45":{"nome":"Leg Press 45°","classe":"II","alongado":false,"musculos":{"quadriceps":1,"gluteo":0.5,"adutores":0.5}},"panturrilha_leg_horizontal":{"nome":"Panturrilha no Leg Press Horizontal (180°)","classe":"IV","alongado":false,"musculos":{"panturrilha":1}},"peck_deck_polia_media":{"nome":"Peck Deck na Polia Média","classe":"III","alongado":false,"musculos":{"peito":1}},"prancha_bola_suica":{"nome":"Prancha na Bola Suíça","classe":"IV","alongado":false,"musculos":{"abdomen":1}},"agachamento_smith":{"nome":"Agachamento no Smith","classe":"II","alongado":false,"musculos":{"quadriceps":1,"gluteo":0.5,"adutores":0.5}},"levantamento_terra":{"nome":"Levantamento Terra","classe":"I","alongado":false,"musculos":{"gluteo":1,"eretores":1,"isquios":0.5,"quadriceps":0.5,"antebraco":0.5}},"pulldown_polia_alta":{"nome":"Pull Down na Polia Alta","classe":"III","alongado":true,"musculos":{"costas":1}},"triceps_frances_polia_corda":{"nome":"Tríceps Francês na Polia com Corda","classe":"IV","alongado":true,"musculos":{"triceps":1}},"mesa_flexora":{"nome":"Mesa Flexora","classe":"III","alongado":false,"musculos":{"isquios":1}},"remada_banco_longo_supinada":{"nome":"Remada na Máquina de Banco Longo com Pegada Supinada","classe":"II","alongado":false,"musculos":{"costas":1,"trapezio_meio":0.5,"biceps":0.5}},"cadeira_abdutora":{"nome":"Cadeira Abdutora","classe":"III","alongado":false,"musculos":{"abdutores":1,"gluteo":0.5}},"elevacao_pelvica_maquina":{"nome":"Elevação Pélvica na Máquina","classe":"II","alongado":false,"musculos":{"gluteo":1}}},"fichas":[{"letra":"A","nome":"Treino A","ancora":"puxada_media_supinada","itens":[{"ex":"puxada_media_supinada","series":2,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"supino_reto_maquina","series":3,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"cadeira_extensora","series":2,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"rosca_maquina_45_supinada","series":2,"reps":[10,12],"unidade":"rep","descanso":90},{"ex":"panturrilha_sentado","series":3,"reps":[20,25],"unidade":"rep","descanso":60},{"ex":"abdominal_maquina","series":2,"reps":[15,20],"unidade":"rep","descanso":60},{"ex":"peck_deck_invertido","series":3,"reps":[12,15],"unidade":"rep","descanso":90},{"ex":"triceps_maquina","series":2,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"elevacao_lateral_polia","series":3,"reps":[10,12],"unidade":"rep","descanso":90}]},{"letra":"B","nome":"Treino B","ancora":"supino_reto_barra","itens":[{"ex":"supino_reto_barra","series":3,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"cadeira_flexora","series":3,"reps":[10,12],"unidade":"rep","descanso":90},{"ex":"puxada_media_supinada","series":3,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"desenvolvimento_maquina","series":2,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"leg_press_45","series":2,"reps":[10,12],"unidade":"rep","descanso":90},{"ex":"triceps_maquina","series":2,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"peck_deck_invertido","series":2,"reps":[12,15],"unidade":"rep","descanso":90},{"ex":"panturrilha_leg_horizontal","series":2,"reps":[15,20],"unidade":"rep","descanso":60},{"ex":"peck_deck_polia_media","series":2,"reps":[10,12],"unidade":"rep","descanso":90},{"ex":"prancha_bola_suica","series":2,"reps":[30,60],"unidade":"s","descanso":60},{"ex":"agachamento_smith","series":2,"reps":[10,12],"unidade":"rep","descanso":90}]},{"letra":"C","nome":"Treino C","ancora":"pulldown_polia_alta","itens":[{"ex":"peck_deck_polia_media","series":2,"reps":[10,12],"unidade":"rep","descanso":90},{"ex":"cadeira_extensora","series":2,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"pulldown_polia_alta","series":3,"reps":[12,15],"unidade":"rep","descanso":90},{"ex":"levantamento_terra","series":2,"reps":[10,12],"unidade":"rep","descanso":90},{"ex":"triceps_frances_polia_corda","series":2,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"mesa_flexora","series":2,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"panturrilha_leg_horizontal","series":3,"reps":[15,20],"unidade":"rep","descanso":60},{"ex":"peck_deck_invertido","series":3,"reps":[12,15],"unidade":"rep","descanso":90},{"ex":"prancha_bola_suica","series":2,"reps":[30,60],"unidade":"s","descanso":60},{"ex":"remada_banco_longo_supinada","series":2,"reps":[8,10],"unidade":"rep","descanso":90},{"ex":"cadeira_abdutora","series":2,"reps":[12,15],"unidade":"rep","descanso":90},{"ex":"elevacao_pelvica_maquina","series":2,"reps":[12,15],"unidade":"rep","descanso":90}]}]}
+</script>
+
 <!-- Contas puras do Painel: sem DOM, sem estado global. Testadas em tests/calc.test.mjs -->
 <script id="calc">
 "use strict";
@@ -2840,9 +2870,12 @@ function pnInsightsComp(cp,nowMs){
   }
   return out;
 }
-function pnInsights(ctl,trk,nowMs){
-  const cp=pnComp(ctl,nowMs),sg=pnSeg(ctl,nowMs);
-  return pnInsightsComp(cp,nowMs).concat(pnInsightsSeg(sg,nowMs)).sort((a,b)=>PN_NIVEL[a.nivel]-PN_NIVEL[b.nivel]||b.conf-a.conf);
+// F = fichas do Tracker (sem elas, os insights de treino ficam de fora)
+function pnInsights(ctl,trk,nowMs,F){
+  const cp=pnComp(ctl,nowMs),sg=pnSeg(ctl,nowMs),tre=F?pnInsightsTre(pnTreino(trk,ctl,F,nowMs),cp,nowMs):[];
+  const sn=pnSono(ctl,nowMs),so=pnInsightsSono(sn,pnSonoDesempenho(ctl,trk,nowMs),nowMs);
+  const ad=pnAdesao(ctl,nowMs),ade=pnInsightsAde(ad,pnSemanasCusto(ctl,trk,nowMs,ad),nowMs);
+  return pnInsightsComp(cp,nowMs).concat(pnInsightsSeg(sg,nowMs),tre,so,ade).sort((a,b)=>PN_NIVEL[a.nivel]-PN_NIVEL[b.nivel]||b.conf-a.conf);
 }
 
 // ============================================================
@@ -3033,6 +3066,313 @@ function pnAntesDepoisData(ctl,tMud,dias,nowMs){
   return {janela:D0,medidas:lin,exames:ex};
 }
 // ============================================================
+// F4 — treino e recuperação (pura). Usa as contas do Tracker (TRK) e as fichas copiadas (F = fichas-data do Tracker).
+// ============================================================
+const pnFins=(trk,nowMs)=>((trk||{}).sessoes||[]).filter(s=>s&&s.fim&&s.inicio!=null&&s.inicio<=nowMs);
+// melhor e1RM de um exercício numa sessão (TRK.e1rm: Epley com RIR, só reps+RIR ≤ 12 e RIR ≤ 3)
+function pnE1rmSessao(s,exId,nowMs){
+  const it=(s.itens||[]).find(i=>i&&i.ex===exId);if(!it)return null;
+  let b=null;(it.series||[]).forEach(x=>{if(!x||!x.ts||x.ts>nowMs)return;const e=TRK.e1rm(x.kg,x.reps,x.rir);if(e!=null&&(b==null||e>b))b=e;});
+  return b;
+}
+// Âncoras das fichas: série de e1RM, força relativa (e1RM ÷ peso de tendência do dia) e 4 semanas × 4 anteriores
+function pnAncoras(trk,ctl,F,nowMs){
+  const fins=pnFins(trk,nowMs),tr=pnPeso(ctl&&ctl.biometrics,nowMs,null).trend,X=(F&&F.exercicios)||{};
+  const pesoEm=t=>{let w=null;for(const p of tr){if(p.t<=t)w=p.v;else break;}return w==null&&tr.length?tr[0].v:w;};
+  const media=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  return ((F&&F.fichas)||[]).filter(f=>f.ancora).map(f=>{
+    const serie=fins.map(s=>{const v=pnE1rmSessao(s,f.ancora,nowMs);if(v==null)return null;const w=pesoEm(s.inicio);return {t:s.inicio,k:s.data,v,rel:w?v/w:null};}).filter(Boolean).sort((a,b)=>a.t-b.t);
+    const a=serie.filter(p=>p.t>nowMs-28*PN_DAY),b=serie.filter(p=>p.t<=nowMs-28*PN_DAY&&p.t>nowMs-56*PN_DAY);
+    const ma=media(a.map(p=>p.v)),mb=media(b.map(p=>p.v)),ra=media(a.filter(p=>p.rel!=null).map(p=>p.rel)),rb=media(b.filter(p=>p.rel!=null).map(p=>p.rel));
+    return {letra:f.letra,ex:f.ancora,nome:(X[f.ancora]||{}).nome||f.ancora,serie,nA:a.length,nB:b.length,atual:serie.length?serie[serie.length-1].v:null,
+      dPct:ma!=null&&mb?(ma/mb-1)*100:null,dRelPct:ra!=null&&rb?(ra/rb-1)*100:null};
+  });
+}
+// Séries fracionadas por músculo nos 7 dias até nowMs, com a faixa do Tracker (settings.faixas; deload ativo = metade)
+function pnVolume(trk,F,nowMs){
+  const T=trk||{},S=T.settings||{},X=(F&&F.exercicios)||{},fins=pnFins(T,nowMs);
+  const dl=TRK.deloadAtivo(S.deloads,nowMs),v=TRK.volumeBy(fins,X,nowMs-7*PN_DAY,nowMs+1);
+  const principais=new Set();Object.values(X).forEach(e=>{const p=TRK.principalMuscle(e);if(p)principais.add(p);});
+  const M=(F&&F.musculos)||{},G=(F&&F.grupos)||{};
+  return {deload:dl,lista:Object.keys(M).filter(m=>principais.has(m)||v[m]>0).map(m=>{const modo=(S.faixas||{})[m]||"padrao",fx=TRK.faixaOf(modo,!!dl),val=v[m]||0;
+    return {m,nome:M[m].nome||m,grupo:M[m].grupo,cor:(G[M[m].grupo]||{}).cor||null,v:val,modo,faixa:fx,st:TRK.volStatus(val,fx),principal:principais.has(m)};})};
+}
+// Carga semanal (PSE × min) e ACWR = semana atual ÷ média das 4 últimas semanas
+function pnCarga(trk,nowMs){
+  const w=TRK.weeklyLoad(pnFins(trk,nowMs),nowMs,8),ult=w[w.length-1],q=w.slice(-4),m4=q.reduce((a,x)=>a+x.carga,0)/4;
+  const comDado=w.filter(x=>x.carga>0).length;
+  return {semanas:w,atual:ult?ult.carga:0,media4:m4,acwr:m4>0&&comDado>=3?ult.carga/m4:null,monotonia:ult?ult.monotonia:null,pse:ult?ult.pse:null};
+}
+// Dívida de recuperação por músculo agora (TRK.recoveryDebt com o τ pessoal do Tracker)
+function pnRecup(trk,F,nowMs){
+  const T=trk||{},S=T.settings||{},X=(F&&F.exercicios)||{},fins=pnFins(T,nowMs);
+  const params={tau:Object.assign({},TRK.RECUP.tau,TRK.tauPessoal(S.calib&&S.calib.tempos))};
+  const v=TRK.volumeBy(fins,X,nowMs-10*PN_DAY,nowMs+1),M=(F&&F.musculos)||{};
+  return Object.keys(v).filter(m=>v[m]>0).map(m=>{const r=TRK.recoveryDebt(m,fins,nowMs,X,params);return {m,nome:(M[m]||{}).nome||m,score:r.score,faixa:r.faixa};}).sort((a,b)=>a.score-b.score);
+}
+// noites no formato do Tracker ({dia:{fcMin}}) a partir do diário do Control
+const pnNoitesTrk=daily=>{const o={};Object.keys(daily||{}).forEach(k=>{const d=daily[k];if(d&&d.sleepHrMin!=null)o[k]={fcMin:+d.sleepHrMin};});return o;};
+// Placar de treino: força 40 · volume 30 · carga 15 · consistência 15
+function pnPlacarTre(anc,vol,carga,n28,meta){
+  const partes=[],lin=(x,a,b)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
+  const d=anc.filter(a=>a.dPct!=null);
+  if(d.length){const m=d.reduce((s,a)=>s+a.dPct,0)/d.length;partes.push({nome:"Força dos âncoras",pts:40*lin(m,-5,1),max:40,txt:pnF(m,1,true)+"% em 4 sem"});}
+  const pr=vol.lista.filter(x=>x.principal);
+  if(pr.length&&n28>0){const ok=pr.filter(x=>x.st!=="abaixo").length;partes.push({nome:"Volume na faixa",pts:30*ok/pr.length,max:30,txt:ok+" de "+pr.length+" músculos"});}
+  if(carga.acwr!=null){const a=carga.acwr,f=a>=0.8&&a<=1.3?1:a<0.8?lin(a,0.5,0.8):1-lin(a,1.3,1.6);partes.push({nome:"Carga da semana",pts:15*f,max:15,txt:"ACWR "+pnF(a,2)});}
+  const esp=(meta||3)*4;partes.push({nome:"Consistência",pts:15*Math.min(1,n28/esp),max:15,txt:n28+" treinos em 28 d (meta "+esp+")"});
+  if(!d.length&&!n28)return null;
+  const max=partes.reduce((a,x)=>a+x.max,0),v=Math.round(partes.reduce((a,x)=>a+x.pts,0)/max*100);
+  return {v,estado:v>=75?"ok":v>=50?"at":"fo",partes};
+}
+function pnTreino(trk,ctl,F,nowMs){
+  const T=trk||{},S=T.settings||{},fins=pnFins(T,nowMs);
+  const anc=pnAncoras(T,ctl,F,nowMs),vol=pnVolume(T,F,nowMs),carga=pnCarga(T,nowMs),recup=pnRecup(T,F,nowMs);
+  const gat=fins.length?TRK.deloadTriggers(fins,(F&&F.fichas)||[],nowMs,pnNoitesTrk(ctl&&ctl.daily)):[];
+  const n28=fins.filter(s=>s.inicio>nowMs-28*PN_DAY).length,meta=S.metaSemana||3;
+  return {anc,vol,carga,recup,gat,n28,meta,ult:fins.length?Math.max(...fins.map(s=>s.inicio)):null,placar:pnPlacarTre(anc,vol,carga,n28,meta)};
+}
+function pnInsightsTre(tr,cp,nowMs){
+  const out=[];if(!tr.ult)return out;
+  const deficit=cp&&cp.peso&&cp.peso.dir==="perder";
+  // I10: força dos âncoras (4 sem × 4 anteriores)
+  const d=tr.anc.filter(a=>a.dPct!=null);
+  if(d.length){const m=d.reduce((s,a)=>s+a.dPct,0)/d.length,rel=d.filter(a=>a.dRelPct!=null),mr=rel.length?rel.reduce((s,a)=>s+a.dRelPct,0)/rel.length:null;
+    const ev=[d.map(a=>a.letra+": "+pnF(a.dPct,1,true)+"%").join(" · "),d.reduce((s,a)=>s+a.nA+a.nB,0)+" sessões"];if(mr!=null)ev.push("força relativa "+pnF(mr,1,true)+"%");
+    const nv=m<=-5?"at":m>=-2?"ok":"nt";
+    out.push({id:"I10",dom:"tre",nivel:nv,conf:d.every(a=>a.nA>=2&&a.nB>=2)?3:2,tela:"tre",serie:d[0].serie.slice(-10).map(p=>p.v),
+      frase:(nv==="ok"?"*Força "+(m>=1?"subindo":"mantida")+"*"+(deficit?" em déficit":"")+": e1RM dos âncoras "+pnF(m,1,true)+"% em 4 semanas":nv==="at"?"*e1RM dos âncoras caiu "+pnF(-m,1)+"%* em 4 semanas":"e1RM dos âncoras *"+pnF(m,1,true)+"%* em 4 semanas")+(mr!=null&&deficit?"; força relativa "+pnF(mr,1,true)+"%.":"."),
+      ev,tema:nv==="at"?"Força caindo nos âncoras: tema para o personal (sono, déficit, recuperação)":undefined});}
+  // I11: volume por músculo
+  const pr=tr.vol.lista.filter(x=>x.principal),ab=pr.filter(x=>x.st==="abaixo"),prio=ab.filter(x=>x.modo==="prioritario");
+  if(pr.length&&tr.n28){const ev=["7 dias até "+pnFmtDate(pnKey(nowMs)),"séries fracionadas (papel × RIR)"];if(tr.vol.deload)ev.push("deload: faixa pela metade");
+    if(!ab.length)out.push({id:"I11",dom:"tre",nivel:"ok",conf:3,tela:"tre",frase:"*Volume na faixa* em todos os "+pr.length+" músculos treinados diretamente.",ev});
+    else out.push({id:"I11",dom:"tre",nivel:prio.length?"at":"nt",conf:3,tela:"tre",frase:"*"+ab.length+(ab.length===1?" músculo":" músculos")+" abaixo da faixa* na semana: "+ab.slice(0,5).map(x=>x.nome+" "+pnF(x.v,1)).join(", ")+(ab.length>5?"…":"")+".",ev,
+      tema:prio.length?"Prioritários abaixo da faixa ("+prio.map(x=>x.nome).join(", ")+"): tema para o personal":undefined});}
+  // I12: fadiga (ACWR e gatilhos de deload do Guia)
+  const at=tr.gat.filter(g=>g.ativo),c=tr.carga;
+  if(at.length)out.push({id:"I12",dom:"tre",nivel:"at",conf:2,tela:"tre",frase:"*"+at.length+(at.length===1?" gatilho":" gatilhos")+" de deload* do Guia ativos: "+at.map(g=>g.nome.toLowerCase()).join("; ")+". O Guia sugere avaliar deload.",ev:["critérios do Guia §9.8, do Tracker"],tema:"Gatilho de deload ativo: tema para o personal"});
+  else if(c.acwr!=null){const ev=["carga = PSE × minutos","semana "+pnF(c.atual,0)+" UA · média 4 sem "+pnF(c.media4,0)];
+    if(c.acwr>1.3)out.push({id:"I12",dom:"tre",nivel:"at",conf:2,tela:"tre",frase:"Carga da semana *"+pnF(c.acwr,2)+"×* a média das 4 semanas: semana mais pesada que o habitual.",ev});
+    else if(c.acwr<0.8)out.push({id:"I12",dom:"tre",nivel:"nt",conf:2,tela:"tre",frase:"Carga da semana *"+pnF(c.acwr,2)+"×* a média das 4 semanas: semana mais leve.",ev});
+    else out.push({id:"I12",dom:"tre",nivel:"ok",conf:2,tela:"tre",frase:"Carga da semana estável (*"+pnF(c.acwr,2)+"×* a média de 4 semanas) e nenhum gatilho de deload.",ev});}
+  return out;
+}
+
+// ============================================================
+// F4 — sono e prontidão (pura). Noites = diário do Control (sleepH, sleepBed, sleepHrMin, sleepHrv, sleepSpo2Min…).
+// ============================================================
+const PN_SONO={meta:7,curto:6,minBase:14};
+// base pessoal até o dia anterior a k (60 noites, ≥ 14): {media, dp}
+function pnBaseAte(serie,k){
+  const de=pnAddDays(k,-61),b=serie.filter(x=>x.k>=de&&x.k<k);if(b.length<PN_SONO.minBase)return null;
+  const m=b.reduce((s,x)=>s+x.v,0)/b.length,sd=Math.sqrt(b.reduce((s,x)=>s+(x.v-m)**2,0)/(b.length-1));
+  return sd?{media:m,dp:sd}:null;
+}
+// Prontidão de um dia (0–100) = média dos componentes disponíveis (≥ 2): HRV (50 + 20·z), FC mínima (50 − 20·z),
+// sono (5 h = 0 → 8 h = 100). → {v, comp:{hrv,fc,sono}} ou null
+function pnProntidao(daily,k){
+  const d=(daily||{})[k];if(!d)return null;
+  const comp={};const clamp=x=>Math.max(0,Math.min(100,x));
+  const hrvS=pnNoites(daily,"sleepHrv",pnNoon(k)),fcS=pnNoites(daily,"sleepHrMin",pnNoon(k));
+  if(d.sleepHrv!=null){const b=pnBaseAte(hrvS,k);if(b)comp.hrv={v:clamp(50+20*(d.sleepHrv-b.media)/b.dp),z:(d.sleepHrv-b.media)/b.dp,val:+d.sleepHrv,base:b.media};}
+  if(d.sleepHrMin!=null){const b=pnBaseAte(fcS,k);if(b)comp.fc={v:clamp(50-20*(d.sleepHrMin-b.media)/b.dp),z:(d.sleepHrMin-b.media)/b.dp,val:+d.sleepHrMin,base:b.media};}
+  if(d.sleepH!=null)comp.sono={v:clamp((d.sleepH-5)/3*100),val:+d.sleepH};
+  const ks=Object.keys(comp);if(ks.length<2)return null;
+  return {v:Math.round(ks.reduce((s,x)=>s+comp[x].v,0)/ks.length),comp};
+}
+// "HH:MM" → minutos com a noite contínua (horário depois do meio-dia vira negativo: 23:30 = −30)
+const pnMinNoite=s=>{const m=/^(\d{1,2}):(\d{2})/.exec(s||"");if(!m)return null;let v=+m[1]*60+ +m[2];if(v>=720)v-=1440;return v;};
+function pnSono(ctl,nowMs){
+  const C=ctl||{},daily=C.daily||{},hoje=pnKey(nowMs);
+  const horas=pnNoites(daily,"sleepH",nowMs),l7=horas.filter(x=>x.k>pnAddDays(hoje,-7));
+  const deitar=Object.keys(daily).filter(k=>k<=hoje&&k>pnAddDays(hoje,-14)&&daily[k]&&daily[k].sleepBed).map(k=>pnMinNoite(daily[k].sleepBed)).filter(v=>v!=null);
+  const sdDeitar=deitar.length>=5?Math.sqrt(deitar.reduce((s,v,_,a)=>s+(v-a.reduce((x,y)=>x+y,0)/a.length)**2,0)/(deitar.length-1)):null;
+  const pront=[];for(let i=27;i>=0;i--){const k=pnAddDays(hoje,-i),p=pnProntidao(daily,k);pront.push({k,t:pnNoon(k),p});}
+  const hoje1=pront.filter(x=>x.p).pop()||null;
+  const hrv=pnNoiteBase(pnNoites(daily,"sleepHrv",nowMs),nowMs),fc=pnNoiteBase(pnNoites(daily,"sleepHrMin",nowMs),nowMs);
+  const o2=CTL.spo2Night(daily,hoje,(C.settings||{}).spo2,14);
+  // semanas (segunda a domingo) com a média de horas — o heatmap de todos os anos
+  const sem={};horas.forEach(x=>{const w=pnRange("semana",0,x.k).de;(sem[w]=sem[w]||[]).push(x.v);});
+  const semanas=Object.keys(sem).sort().map(w=>({de:w,v:sem[w].reduce((a,b)=>a+b,0)/sem[w].length,n:sem[w].length}));
+  return {horas,media7:l7.length?l7.reduce((s,x)=>s+x.v,0)/l7.length:null,n7:l7.length,sdDeitar,pront,hoje:hoje1,hrv,fc,o2,semanas};
+}
+// Sono da véspera × desempenho: desempenho da sessão = média, nos exercícios com e1RM, de (e1RM ÷ mediana das 60 d antes) − 1.
+// Pares por grupo de sono (< 6 h × ≥ 7 h) → diferença de médias (Welch) com IC 95%. Só com ≥ 20 pares e ≥ 5 em cada grupo.
+function pnSonoDesempenho(ctl,trk,nowMs){
+  const daily=(ctl&&ctl.daily)||{},fins=pnFins(trk,nowMs).sort((a,b)=>a.inicio-b.inicio),hist={},pares=[];
+  fins.forEach(s=>{
+    const rel=[];
+    (s.itens||[]).forEach(it=>{const e=pnE1rmSessao(s,it.ex,nowMs);if(e==null)return;
+      const h=(hist[it.ex]||[]).filter(p=>p.t>=s.inicio-60*PN_DAY);
+      if(h.length>=2){const v=h.map(p=>p.v).sort((a,b)=>a-b),md=v.length%2?v[v.length>>1]:(v[v.length/2-1]+v[v.length/2])/2;rel.push(e/md-1);}
+      (hist[it.ex]=hist[it.ex]||[]).push({t:s.inicio,v:e});});
+    const sh=daily[s.data]&&daily[s.data].sleepH;
+    if(rel.length&&sh!=null)pares.push({k:s.data,sono:+sh,des:rel.reduce((a,b)=>a+b,0)/rel.length*100});
+  });
+  const curto=pares.filter(p=>p.sono<PN_SONO.curto),bom=pares.filter(p=>p.sono>=PN_SONO.meta);
+  const st=a=>{const n=a.length,m=a.reduce((s,p)=>s+p.des,0)/n,v=a.reduce((s,p)=>s+(p.des-m)**2,0)/(n-1);return {n,m,v};};
+  let dif=null;
+  if(pares.length>=20&&curto.length>=5&&bom.length>=5){const a=st(curto),b=st(bom),se=Math.sqrt(a.v/a.n+b.v/b.n);
+    const df=se?Math.floor((a.v/a.n+b.v/b.n)**2/((a.v/a.n)**2/(a.n-1)+(b.v/b.n)**2/(b.n-1))):1,h=pnT95(df)*se;
+    dif={d:a.m-b.m,ci:[a.m-b.m-h,a.m-b.m+h],nCurto:a.n,nBom:b.n,mCurto:a.m,mBom:b.m};}
+  return {pares,dif};
+}
+// Placar de sono: duração 40 · regularidade 20 · HRV 20 · FC 20
+function pnPlacarSono(sn){
+  const partes=[],lin=(x,a,b)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
+  if(sn.media7!=null&&sn.n7>=3)partes.push({nome:"Duração (7 d)",pts:40*lin(sn.media7,5,7),max:40,txt:pnF(sn.media7,1)+" h por noite"});
+  if(sn.sdDeitar!=null)partes.push({nome:"Regularidade",pts:20*(1-lin(sn.sdDeitar,30,90)),max:20,txt:"horário de deitar ± "+pnF(sn.sdDeitar,0)+" min"});
+  if(sn.hrv.z!=null)partes.push({nome:"HRV",pts:20*lin(sn.hrv.z,-2,-0.5),max:20,txt:"z "+pnF(sn.hrv.z,1,true)});
+  if(sn.fc.z!=null)partes.push({nome:"FC mínima",pts:20*(1-lin(sn.fc.z,0.5,2)),max:20,txt:"z "+pnF(sn.fc.z,1,true)});
+  const max=partes.reduce((a,x)=>a+x.max,0);if(!max)return null;
+  const v=Math.round(partes.reduce((a,x)=>a+x.pts,0)/max*100);
+  return {v,estado:v>=75?"ok":v>=50?"at":"fo",partes};
+}
+function pnInsightsSono(sn,sd,nowMs){
+  const out=[];
+  // I13: prontidão do dia mais recente
+  const h=sn.hoje;
+  if(h){const c=h.p.comp,ev=[];if(c.hrv)ev.push("HRV "+pnF(c.hrv.val,0)+" ms (base "+pnF(c.hrv.base,0)+")");if(c.fc)ev.push("FC mín. "+pnF(c.fc.val,0)+" (base "+pnF(c.fc.base,0)+")");if(c.sono)ev.push("sono "+pnF(c.sono.val,1)+" h");
+    const baixos=pnLast3(sn.pront);
+    out.push({id:"I13",dom:"son",nivel:h.p.v<40?"at":h.p.v>=60?"ok":"nt",conf:Object.keys(c).length===3?2:1,tela:"son",serie:sn.pront.filter(x=>x.p).map(x=>x.p.v),
+      frase:"Prontidão *"+h.p.v+"* em "+pnFmtDate(h.k)+(baixos>=3?" — *3 dias seguidos abaixo de 50*.":h.p.v<40?": abaixo da sua base.":h.p.v>=60?": acima da base.":"."),ev,
+      tema:baixos>=3?"Prontidão baixa há 3 dias: tema para o personal (carga do treino)":undefined});}
+  // sono curto
+  if(sn.media7!=null&&sn.n7>=4&&sn.media7<6.5)out.push({id:"I16s",dom:"son",nivel:"at",conf:2,tela:"son",frase:"Sono *curto*: "+pnF(sn.media7,1)+" h por noite nos últimos 7 dias.",ev:[sn.n7+" noites","referência 7 h"]});
+  // I14: sono da véspera × desempenho
+  if(sd.dif){const d=sd.dif,sig=d.ci[1]<0||d.ci[0]>0;
+    out.push({id:"I14",dom:"son",nivel:sig&&d.d<0?"at":"nt",conf:sig?2:1,tela:"son",
+      frase:"Depois de noites com *menos de 6 h*, o desempenho nos treinos foi *"+pnF(d.d,1,true)+" p.p.* em relação às noites de 7 h ou mais"+(sig?".":" (diferença incerta)."),
+      ev:[d.nCurto+" × "+d.nBom+" treinos","IC 95% "+pnF(d.ci[0],1)+" a "+pnF(d.ci[1],1)+" p.p.","associação, não causa"]});}
+  else if(sd.pares.length)out.push({id:"I14",dom:"son",nivel:"nt",conf:1,tela:"son",frase:"Sono × desempenho precisa de 20 treinos com sono anotado e 5 em cada grupo (< 6 h e ≥ 7 h): há "+sd.pares.length+".",ev:[]});
+  // I15: SpO2 noturno (só âmbar, como o Control)
+  const o=sn.o2;
+  if(o&&o.n>=Math.ceil(o.days/2)){
+    if(o.sig)out.push({id:"I15",dom:"son",nivel:"at",conf:1,tela:"son",frase:"SpO2 mínima abaixo de "+o.cut+"% em *"+o.nLow+" de "+o.n+" noites* (14 d), pelo relógio.",ev:["estimativa do relógio","mediana das mínimas "+pnF(o.medMin,0)+"%"],tema:"Quedas de oxigênio no sono pelo relógio: tema para o médico"});
+    else out.push({id:"I15",dom:"son",nivel:"ok",conf:1,tela:"son",frase:"SpO2 no sono sem quedas frequentes ("+o.nLow+" de "+o.n+" noites abaixo de "+o.cut+"%).",ev:["estimativa do relógio"]});}
+  return out;
+}
+const pnLast3=pr=>{let n=0;for(let i=pr.length-1;i>=0;i--){const p=pr[i].p;if(!p)continue;if(p.v<50)n++;else break;}return n;};
+// ============================================================
+// F5 — adesão (pura). Espelha as contas do Control que ficam no script da aplicação de lá (adhPct/avgAdh,
+// dietScore, trainHit/rawPlan, protein28, protAdh/drugActive). Mudou lá: mude aqui e no teste.
+// ============================================================
+// valor do dia por trilha: 0–1, ou null quando não há registro daquela trilha no dia
+const PN_TRILHAS=[["doses","Doses"],["supl","Suplementos"],["dieta","Dieta"],["prot","Proteína"],["agua","Água"],["treino","Treino no plano"],["sono","Sono ≥ 7 h"]];
+function pnAdesaoCtx(ctl,nowMs){
+  const C=ctl||{},S=C.settings||{},ids=new Set(),items=[];
+  (C.suppSchedule||[]).forEach(b=>(b&&b.items||[]).forEach(it=>{items.push(it);if(!it.optional)ids.add(it.id);}));
+  const pes=pnPesagens(C.biometrics,nowMs),w=pes.length?pes[pes.length-1].v:null;
+  const pr=S.protein||{},meta=CTL.proteinTarget(pr.perKg,w),pulse=pr.pulseG>0?pr.pulseG:30;
+  const T=C.training||{},pat=T.pattern&&T.pattern.length?T.pattern:CTL.TRAIN_PATTERN_DEF;
+  const doseDias=new Set();(C.injections||[]).concat(C.glp1||[]).forEach(i=>{if(i&&i.date)doseDias.add(pnKey(+new Date(i.date)));});
+  return {C,ids,items,metaProt:meta,pulse,agua:S.waterTarget||4000,pat,anchor:T.anchor||null,log:T.log||{},doseDias};
+}
+const pnIsRest=x=>{const s=(x||"").toLowerCase();return s.slice(0,4)==="desc"||CTL.isPlantao(x);};
+// categoria planejada do dia pela âncora + padrão (como rawPlan do Control; a letra não importa para "no plano")
+function pnPlanoDia(cx,k){if(!cx.anchor)return null;const n=Math.round((pnNoon(k)-pnNoon(cx.anchor))/PN_DAY),p=cx.pat;return p[((n%p.length)+p.length)%p.length];}
+function pnDia(cx,k){
+  const C=cx.C,d=(C.daily||{})[k]||{},dl=((C.diet||{}).log||{})[k],te=cx.log[k];
+  const o={};
+  o.doses=cx.doseDias.has(k)?1:null;                                                   // só presença (a frequência vem de pnDoses)
+  o.supl=d.supps&&Object.keys(d.supps).length&&cx.ids.size?Math.min(1,Object.keys(d.supps).filter(x=>d.supps[x]&&cx.ids.has(x)).length/cx.ids.size):null;
+  o.dieta=dl&&dl.status?(dl.status==="on"||dl.status==="refeed"?1:dl.status==="partial"?0.5:0):null;
+  const g=dl&&dl.prot&&Object.keys(dl.prot).length?CTL.proteinDay(dl.prot,cx.pulse).total:null;
+  o.prot=g==null||!cx.metaProt?null:g>=cx.metaProt?1:0;
+  o.agua=d.water?Math.min(1,d.water/cx.agua):null;
+  if(te){const pl=pnPlanoDia(cx,k);o.treino=pl==null?null:((pnIsRest(pl)&&te.type==="rest")||(!pnIsRest(pl)&&te.type==="train"))?1:0;}else o.treino=null;
+  o.sono=d.sleepH!=null?(d.sleepH>=7?1:d.sleepH>=6?0.5:0):null;
+  return o;
+}
+// Frequência real × esperada de cada droga nos `win` dias (como o protAdh do Control; ancilares fora)
+function pnDoses(ctl,nowMs,win){
+  const C=ctl||{},out=[];
+  [["eaa",C.injections||[],C.drugs||[]],["glp1",C.glp1||[],C.glp1Drugs||[]]].forEach(([kind,arr,defs])=>{
+    const nomes=[...new Set(arr.filter(i=>i&&i.drug).map(i=>i.drug))];
+    nomes.forEach(n=>{const d=defs.find(x=>x&&x.name===n)||{};if(kind==="eaa"&&d.anc)return;
+      const cad=d.cadence||(kind==="glp1"?7:2),dias=arr.filter(i=>i.drug===n&&i.date&&+new Date(i.date)<=nowMs).map(i=>pnNoon(pnKey(+new Date(i.date)))).sort((a,b)=>a-b);
+      if(!dias.length)return;const last=dias[dias.length-1];
+      const ativo=!(d.stoppedAt&&+new Date(d.stoppedAt)>=last)&&nowMs-last<=CTL.stopGapDays(cad)*PN_DAY;
+      const endT=ativo?nowMs:Math.min(nowMs,last+cad*PN_DAY),cut=nowMs-win*PN_DAY,actual=dias.filter(t=>t>=cut).length;
+      if(!ativo&&!actual)return;
+      const w=ativo?win:Math.max(cad,(endT-cut)/PN_DAY),expected=Math.max(1,Math.round(w/cad));
+      out.push({nome:n,kind,cad,actual,expected,pct:Math.min(150,Math.round(actual/expected*100)),ativo});});
+  });
+  return out;
+}
+// % de uma trilha numa janela de n dias até `ate`: supl como o avgAdh (dia sem registro = 0); as outras pela média dos dias com registro
+function pnJanela(dias,tr,ate,n){
+  const de=pnAddDays(ate,-(n-1)),v=dias.filter(x=>x.k>=de&&x.k<=ate);
+  if(tr==="supl"){if(!v.some(x=>x.o.supl!=null))return {pct:null,c:0};return {pct:Math.round(v.reduce((s,x)=>s+(x.o.supl||0),0)/n*100),c:v.filter(x=>x.o.supl!=null).length};}
+  const c=v.filter(x=>x.o[tr]!=null);return c.length?{pct:Math.round(c.reduce((s,x)=>s+x.o[tr],0)/c.length*100),c:c.length}:{pct:null,c:0};
+}
+function pnAdesao(ctl,nowMs,diasN){
+  const cx=pnAdesaoCtx(ctl,nowMs),hoje=pnKey(nowMs),N=diasN||112,dias=[];
+  for(let i=N-1;i>=0;i--){const k=pnAddDays(hoje,-i);dias.push({k,o:pnDia(cx,k)});}
+  const tr={};PN_TRILHAS.forEach(([t,nome])=>{if(t==="doses")return;
+    const sem=[];for(let w=11;w>=0;w--){const r=pnJanela(dias,t,pnAddDays(hoje,-7*w),7);sem.push(r.pct);}
+    tr[t]={nome,d7:pnJanela(dias,t,hoje,7),d28:pnJanela(dias,t,hoje,28),d84:pnJanela(dias,t,hoje,84),ant:pnJanela(dias,t,pnAddDays(hoje,-7),28),sem};});
+  const doses=pnDoses(ctl,nowMs,28);
+  // registro: dias seguidos com algo anotado no Control (como o recordDaySet)
+  const C=ctl||{},rs=new Set();Object.keys(C.daily||{}).forEach(k=>{const d=C.daily[k];if(d&&(Object.keys(d.supps||{}).length||d.water))rs.add(k);});
+  [C.injections||[],C.glp1||[],C.biometrics||[]].forEach(a=>a.forEach(i=>{if(i&&i.date)rs.add(pnKey(+new Date(i.date)));}));
+  let seq=0;for(let i=0;i<400;i++){const k=pnAddDays(hoje,-i);if(rs.has(k))seq++;else if(i===0)continue;else break;}
+  return {dias,tr,doses,seq,metaProt:cx.metaProt};
+}
+// Placar de adesão: média das trilhas com dado em 28 dias (doses = % das esperadas, até 100)
+function pnPlacarAde(ad){
+  const partes=[];
+  PN_TRILHAS.forEach(([t,nome])=>{
+    if(t==="doses"){const ds=ad.doses.filter(x=>x.ativo);if(ds.length){const m=ds.reduce((s,x)=>s+Math.min(100,x.pct),0)/ds.length;partes.push({nome,pts:m,txt:Math.round(m)+"% das doses esperadas (28 d)"});}return;}
+    const r=ad.tr[t].d28;if(r.pct!=null&&r.c>=(t==="supl"?1:5))partes.push({nome,pts:r.pct,txt:r.pct+"% em 28 d"});});
+  if(!partes.length)return null;
+  const n=partes.length,v=Math.round(partes.reduce((a,x)=>a+x.pts,0)/n);
+  return {v,estado:v>=75?"ok":v>=50?"at":"fo",partes:partes.map(x=>({nome:x.nome,txt:x.txt,pts:x.pts/n,max:100/n}))};
+}
+// Custo da falha (I17): semanas boas (≥ 80%) × ruins (< 60%) de uma trilha contra um resultado semanal → diferença com IC 95%.
+// sem: [{tr: % da trilha, res: resultado}] · precisa de ≥ 3 semanas em cada grupo.
+function pnCusto(sem){
+  const b=sem.filter(s=>s.tr!=null&&s.res!=null&&s.tr>=80),r=sem.filter(s=>s.tr!=null&&s.res!=null&&s.tr<60);
+  if(b.length<3||r.length<3)return {nB:b.length,nR:r.length,dif:null};
+  const st=a=>{const n=a.length,m=a.reduce((s,x)=>s+x.res,0)/n,v=a.reduce((s,x)=>s+(x.res-m)**2,0)/(n-1);return {n,m,v};};
+  const A=st(b),B=st(r),se=Math.sqrt(A.v/A.n+B.v/B.n);
+  const df=se?Math.max(1,Math.floor((A.v/A.n+B.v/B.n)**2/((A.v/A.n)**2/(A.n-1)+(B.v/B.n)**2/(B.n-1)))):1,h=pnT95(df)*se;
+  return {nB:A.n,nR:B.n,mB:A.m,mR:B.m,dif:A.m-B.m,ci:[A.m-B.m-h,A.m-B.m+h]};
+}
+// resultados semanais (16 semanas até nowMs): ritmo do peso (%/sem) e desempenho dos treinos (%), com o % das trilhas
+function pnSemanasCusto(ctl,trk,nowMs,ad){
+  const pes=pnPesagens(ctl&&ctl.biometrics,nowMs),des=pnSonoDesempenho(ctl,trk,nowMs).pares,hoje=pnKey(nowMs),out=[];
+  for(let w=15;w>=0;w--){const ate=pnAddDays(hoje,-7*w),de=pnAddDays(ate,-6),t0=pnNoon(de)-PN_DAY/2,t1=pnNoon(ate)+PN_DAY/2;
+    const p=pes.filter(x=>x.t>=t0&&x.t<=t1),rg=p.length>=3?pnReg(p):null,dd=des.filter(x=>x.k>=de&&x.k<=ate);
+    const j=t=>pnJanela(ad.dias,t,ate,7).pct;
+    out.push({de,ate,ritmo:rg&&p[0].v?rg.slope*7/p[0].v*100:null,des:dd.length?dd.reduce((s,x)=>s+x.des,0)/dd.length:null,dieta:j("dieta"),prot:j("prot"),sono:j("sono")});}
+  return out;
+}
+const PN_CUSTOS=[["dieta","ritmo","Dieta","ritmo do peso","%/sem",2],["prot","des","Proteína","desempenho nos treinos","p.p.",1],["sono","des","Sono de 7 h ou mais","desempenho nos treinos","p.p.",1]];
+function pnInsightsAde(ad,sems,nowMs){
+  const out=[],T=ad.tr;
+  // I16: a semana por trilha, a que mais caiu e a sequência de registro
+  const comDado=PN_TRILHAS.filter(([t])=>t!=="doses"&&T[t].d7.pct!=null&&T[t].d7.c>=(t==="supl"?1:3));
+  if(comDado.length){
+    const quedas=comDado.map(([t,n])=>({t,n,d:T[t].ant.pct!=null?T[t].d7.pct-T[t].ant.pct:null})).filter(x=>x.d!=null).sort((a,b)=>a.d-b.d);
+    const pior=comDado.map(([t,n])=>({t,n,p:T[t].d7.pct})).sort((a,b)=>a.p-b.p)[0],media=Math.round(comDado.reduce((s,[t])=>s+T[t].d7.pct,0)/comDado.length);
+    const q=quedas[0]&&quedas[0].d<=-15?quedas[0]:null;
+    const ev=[comDado.map(([t,n])=>n+" "+T[t].d7.pct+"%").join(" · ")];if(ad.seq)ev.push(ad.seq+" dias seguidos com registro");
+    out.push({id:"I16",dom:"ade",nivel:media>=80&&!q?"ok":media>=60?"nt":"at",conf:3,tela:"ade",
+      frase:"Adesão da semana *"+media+"%* em média"+(q?"; *"+q.n.toLowerCase()+" caiu "+(-q.d)+" p.p.* em relação às 4 semanas anteriores":"")+(pior.p<60?"; a mais baixa é "+pior.n.toLowerCase()+" ("+pior.p+"%)":"")+".",ev,
+      tema:pior.p<50?pior.n+" em "+pior.p+"% na semana":undefined});
+  }
+  const atras=ad.doses.filter(d=>d.ativo&&d.pct<90);
+  if(atras.length)out.push({id:"I16d",dom:"ade",nivel:"at",conf:3,tela:"ade",frase:"Doses abaixo do esperado em 28 dias: "+atras.map(d=>"*"+d.nome+" "+d.actual+" de "+d.expected+"*").join(", ")+".",ev:["cadência do cadastro do Control"],tema:"Doses abaixo da cadência: "+atras.map(d=>d.nome).join(", ")});
+  // I17: custo da falha (associação)
+  PN_CUSTOS.forEach(([t,res,nome,rl,u,dec])=>{const c=pnCusto(sems.map(s=>({tr:s[t],res:s[res]})));if(c.dif==null)return;
+    const sig=c.ci[0]>0||c.ci[1]<0;
+    out.push({id:"I17:"+t,dom:"ade",nivel:"nt",conf:sig?2:1,tela:"ade",frase:"Nas semanas com *"+nome.toLowerCase()+" em 80% ou mais*, o "+rl+" foi *"+pnF(c.mB,dec,true)+" "+u+"*, contra "+pnF(c.mR,dec,true)+" nas semanas abaixo de 60%"+(sig?".":" (diferença incerta)."),
+      ev:[c.nB+" × "+c.nR+" semanas","IC 95% da diferença "+pnF(c.ci[0],dec)+" a "+pnF(c.ci[1],dec),"associação, não causa"]});});
+  return out;
+}
+// ============================================================
 // F1.3 — dispensar insight e o documento próprio do Painel (tabela painel_data, a única em que o Painel escreve)
 // doc = {schemaVersion:1, _syncTs, dispensados:{id:{em, nivel, off?}}}. off:true = "mostrar de novo" (lápide, para a mescla).
 // ============================================================
@@ -3085,8 +3425,10 @@ async function pnDocSync(client,userId,local,nowMs,device){
 // Só LÊ control_data e tracker_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="0.40";
+const APP_VERSION="0.60";
 const $=s=>document.querySelector(s);
+// fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
+const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=(v,d=0)=>v==null||!isFinite(v)?"—":Number(v).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
 const hojeKey=()=>pnKey(Date.now());
@@ -3358,9 +3700,10 @@ function insList(list,compact){
       <button type="button" class="dis" data-dis="${esc(i.id)}" title="Dispensar: volta se piorar ou em ${PN_DISP_DIAS} dias">Dispensar</button></div>`}</div>`).join("");
 }
 // lista com o rodapé "N dispensados"
-function insBlock(all,nowMs){
-  const vis=visiveis(all,nowMs),n=all.length-vis.length;
-  return insList(vis)+(n?`<div class="dis-foot">${n} ${n===1?"insight dispensado":"insights dispensados"} · voltam se piorarem · <button type="button" class="lnk" data-go="aju">ver em Ajustes</button></div>`:"");
+let insTodos=false;
+function insBlock(all,nowMs,limite){
+  const vis=visiveis(all,nowMs),n=all.length-vis.length,corte=limite&&!insTodos&&vis.length>limite;
+  return insList(corte?vis.slice(0,limite):vis)+(corte?`<button type="button" class="btn mais" data-act="todos">Mostrar os outros ${vis.length-limite}</button>`:limite&&insTodos&&vis.length>limite?`<button type="button" class="btn mais" data-act="todos">Mostrar só os ${limite} primeiros</button>`:"")+(n?`<div class="dis-foot">${n} ${n===1?"insight dispensado":"insights dispensados"} · voltam se piorarem · <button type="button" class="lnk" data-go="aju">ver em Ajustes</button></div>`:"");
 }
 const tRefOf=r=>Math.min(pnNoon(r.ate)+PN_DAY/2-1,Date.now());
 const ctlData=()=>D.control&&D.control.data||null,trkData=()=>D.tracker&&D.tracker.data||null;
@@ -3380,7 +3723,11 @@ function viewSemana(){
   const cp=pnComp(c,tRef),rp=pnRange(per.kind,per.off-1,hojeKey()),cpPrev=pnComp(c,tRefOf(rp));
   const serie=[],serieS=[];for(let i=7;i>=0;i--){const tt=tRef-i*7*PN_DAY,pl=pnComp(c,tt).placar,ps=pnSeg(c,tt).placar;if(pl)serie.push(pl.v);if(ps)serieS.push(ps.v);}
   const sg=pnSeg(c,tRef),sgPrev=pnSeg(c,tRefOf(rp));
-  const insAll=pnInsights(c,t,tRef),ins=visiveis(insAll,Date.now()),dec=ins.filter(i=>i.tema);
+  const trP=t&&FICHAS?pnTreino(t,c,FICHAS,tRef).placar:null,trPrev=t&&FICHAS?pnTreino(t,c,FICHAS,tRefOf(rp)).placar:null;
+  const snP=pnPlacarSono(pnSono(c,tRef)),snPrev=pnPlacarSono(pnSono(c,tRefOf(rp)));
+  const adP=pnPlacarAde(pnAdesao(c,tRef)),adPrev=pnPlacarAde(pnAdesao(c,tRefOf(rp))),serieA=[];for(let i=7;i>=0;i--){const q=pnPlacarAde(pnAdesao(c,tRef-i*7*PN_DAY,28));if(q)serieA.push(q.v);}
+  const serieT=[],serieN=[];for(let i=7;i>=0;i--){const tt=tRef-i*7*PN_DAY;if(t&&FICHAS){const p=pnTreino(t,c,FICHAS,tt).placar;if(p)serieT.push(p.v);}const q=pnPlacarSono(pnSono(c,tt));if(q)serieN.push(q.v);}
+  const insAll=pnInsights(c,t,tRef,FICHAS),ins=visiveis(insAll,Date.now()),dec=ins.filter(i=>i.tema);
   const de=pnNoon(r.de)-PN_DAY/2,ate=tRef;
   const mud=[];
   pnMudancas(c&&c.changes).filter(x=>x.date.slice(0,10)>=r.de&&x.date.slice(0,10)<=r.ate).forEach(x=>mud.push({n:"#"+x.n,t:esc(x.what||x.kind||"Mudança"),s:pnFmtDate(x.date.slice(0,10))+(x.why?" · "+esc(x.why):"")}));
@@ -3395,11 +3742,11 @@ function viewSemana(){
     <div class="g12 c12 scores" style="gap:inherit">
       ${placarTile("Composição","var(--s1)",cp.placar,cpPrev.placar,serie,null,3)}
       ${placarTile("Segurança","var(--s2)",sg.placar,sgPrev.placar,serieS,null,3)}
-      ${placarTile("Treino","var(--s3)",null,null,null,"F4",2)}
-      ${placarTile("Adesão","var(--s4)",null,null,null,"F5",2)}
-      ${placarTile("Sono e prontidão","var(--s5)",null,null,null,"F4",2)}
+      ${placarTile("Treino","var(--s3)",trP,trPrev,serieT,null,2)}
+      ${placarTile("Adesão","var(--s4)",adP,adPrev,serieA,null,2)}
+      ${placarTile("Sono e prontidão","var(--s5)",snP,snPrev,serieN,null,2)}
     </div>
-    <div class="card c8"><h2>O que os dados dizem</h2><div class="cs">Pelo que pede atenção primeiro. Cada um mostra a janela, o tamanho e a confiança.</div>${insBlock(insAll,Date.now())}</div>
+    <div class="card c8"><h2>O que os dados dizem</h2><div class="cs">Pelo que pede atenção primeiro. Cada um mostra a janela, o tamanho e a confiança.</div>${insBlock(insAll,Date.now(),8)}</div>
     <div class="c4" style="display:flex;flex-direction:column;gap:14px">
       <div class="card"><h2>Decidir esta semana</h2><div class="cs">Temas tirados dos insights. Nada aqui muda os apps.</div>
         ${dec.length?dec.map(i=>`<div class="dec"><span class="ck" aria-hidden="true"></span><div class="t">${esc(i.tema)}<small>${esc(DOM_LBL[i.dom]||"")}</small></div></div>`).join(""):`<div class="empty" style="padding:12px 0">Nenhum tema pendente.</div>`}</div>
@@ -3424,7 +3771,7 @@ function viewComp(){
   const r=range(),c=ctlData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
   const cp=pnComp(c,tRef),p=cp.peso,q=cp.qual&&!cp.qual.so1?cp.qual:null,pr=cp.prot,pl=cp.placar;
-  const insAll=pnInsights(c,trkData(),tRef).filter(i=>i.dom==="comp");
+  const insAll=pnInsights(c,trkData(),tRef,FICHAS).filter(i=>i.dom==="comp");
   const last=cp.qual?cp.qual.ultima:null,ph=c.settings&&c.settings.currentPhase;
   // medidor do ritmo: escala de −1,5 a +1,0 %/sem
   const sc=[-1.5,1.0],pos=v=>Math.max(0,Math.min(100,(v-sc[0])/(sc[1]-sc[0])*100));
@@ -3483,7 +3830,7 @@ function viewSeg(){
   const r=range(),c=ctlData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
   const sg=pnSeg(c,tRef),pl=sg.placar,p=sg.pa,h=sg.hct,f=sg.fc;
-  const insAll=pnInsights(c,trkData(),tRef).filter(i=>i.dom==="seg"),temas=visiveis(insAll,Date.now()).filter(i=>i.tema);
+  const insAll=pnInsights(c,trkData(),tRef,FICHAS).filter(i=>i.dom==="seg"),temas=visiveis(insAll,Date.now()).filter(i=>i.tema);
   const venc=sg.marc.filter(m=>m.dd!=null&&m.dd<0).length;
   const kpi=(k,v,u,d)=>`<div class="kpi"><div class="k">${k}</div><div class="v">${v}${v!=="—"&&u?`<small>${u}</small>`:""}</div><div class="d">${d||""}</div></div>`;
   if(!selMk||!sg.marc.find(m=>m.k===selMk)){const w=sg.marc.find(m=>m.st==="hi"||m.st==="lo")||sg.marc.find(m=>m.k==="hct")||sg.marc[0];selMk=w?w.k:null;}
@@ -3606,6 +3953,165 @@ function drawLin(){
       plugins:{legend:{display:false},pnMarks:{marks},tooltip:{...tipBase,callbacks:{title:it=>it.length?pnFmtDate(pnKey(it[0].parsed.x)):"",label:it=>" "+lbl+"  "+pnF(it.parsed.y,d)+u}}}}});
 }
 
+// ---------------- tela Treino (F4.1, F4.2) ----------------
+let treModo="e1rm";
+function placarCard(pl,vazio){return pl?`<div class="bigv"><b class="num">${pl.v}</b><span class="muted">de 100</span> <span class="state ${pl.estado}">${NIVEL_LBL[pl.estado]}</span></div>
+  <div class="rows">${pl.partes.map(x=>`<div class="rw"><span>${esc(x.nome)}<small>${esc(x.txt)}</small></span><span class="num">${pnF(x.pts)}/${x.max}</span></div>`).join("")}</div>`:`<div class="empty">${esc(vazio)}</div>`;}
+const kpiH=(k,v,u,d)=>`<div class="kpi"><div class="k">${k}</div><div class="v">${v}${v!=="—"&&u?`<small>${u}</small>`:""}</div><div class="d">${d||""}</div></div>`;
+function viewTre(){
+  const r=range(),t=trkData(),c=ctlData(),tRef=tRefOf(r);
+  if(!t||!FICHAS)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Tracker neste e-mail.</div></div>`}</div>`;
+  const tr=pnTreino(t,c,FICHAS,tRef),pl=tr.placar,cp=pnComp(c,tRef);
+  const insAll=pnInsights(c,t,tRef,FICHAS).filter(i=>i.dom==="tre");
+  const d=tr.anc.filter(a=>a.dPct!=null),md=d.length?d.reduce((s,a)=>s+a.dPct,0)/d.length:null,at=tr.gat.filter(g=>g.ativo).length;
+  const vol=tr.vol.lista.slice().sort((a,b)=>(b.principal-a.principal)||b.v-a.v),vmax=Math.max(22,...vol.map(x=>x.v));
+  return `<div class="g12">${semDados()}
+    <div class="card c12 kpis">
+      ${kpiH("Placar de treino",pl?String(pl.v):"—","de 100",pl?`<span class="state ${pl.estado}">${NIVEL_LBL[pl.estado]}</span>`:"sem treinos")}
+      ${kpiH("Treinos (28 d)",String(tr.n28),"",`meta ${tr.meta}/sem · ${tr.ult?"último "+pnFmtDate(pnKey(tr.ult)):""}`)}
+      ${kpiH("e1RM dos âncoras",md!=null?pnF(md,1,true):"—","%",md!=null?"4 sem × 4 anteriores"+(cp.peso.dir==="perder"?" · em déficit":""):"precisa de 2 janelas com o âncora")}
+      ${kpiH("Carga da semana",pnF(tr.carga.atual,0),"UA",tr.carga.acwr!=null?"ACWR "+pnF(tr.carga.acwr,2)+" · média 4 sem "+pnF(tr.carga.media4,0):"poucas semanas com PSE")}
+      ${kpiH("Deload",tr.vol.deload?"ativo":at?String(at):"0",tr.vol.deload?"":at?(at===1?"gatilho":"gatilhos"):"gatilhos",tr.vol.deload?`até ${pnFmtDate(tr.vol.deload.fim)}`:"critérios do Guia")}
+    </div>
+    <div class="card c8"><div class="ch"><h2>Força dos âncoras</h2><span class="sp"></span>
+      <div class="seg" role="group" aria-label="Medida da força"><button type="button" data-tm="e1rm" aria-pressed="${treModo==="e1rm"}">e1RM</button><button type="button" data-tm="rel" aria-pressed="${treModo==="rel"}">Força relativa</button></div></div>
+      <div class="cs">${treModo==="e1rm"?"Melhor e1RM do âncora em cada sessão (Epley com RIR, conta do Tracker), em kg":"e1RM ÷ peso de tendência do dia: em déficit, manter ou subir é sinal bom"}</div>
+      ${tr.anc.some(a=>a.serie.length)?`<div class="legend">${tr.anc.map((a,i)=>`<span><i style="background:${[COR.s1,COR.s2,COR.s3,COR.s4][i%4]}"></i>${esc(a.letra)} · ${esc(a.nome)}</span>`).join("")}</div>
+      <div class="chartbox" style="height:240px"><canvas id="chTreAnc" role="img" aria-label="Força dos âncoras"></canvas></div>`:`<div class="empty">Nenhuma sessão com o âncora e reps + RIR que permitam o e1RM.</div>`}</div>
+    <div class="c4" style="display:flex;flex-direction:column;gap:14px">
+      <div class="card"><h2>De onde vem o placar</h2>${placarCard(pl,"Sem treinos no período.")}</div>
+      <div class="card"><h2>Gatilhos de deload</h2><div class="cs">Critérios do Guia §9.8, calculados pelo Tracker. O Painel só mostra; a decisão é do personal.</div>
+        <div class="rows">${tr.gat.map(g=>`<div class="rw"><span>${esc(g.nome)}</span><span class="state ${!g.disponivel?"nd":g.ativo?"at":"ok"}">${!g.disponivel?"sem dado":g.ativo?"ativo":"não"}</span></div>`).join("")||`<div class="empty">Sem treinos.</div>`}</div></div>
+    </div>
+    <div class="card c7"><h2>Volume por músculo</h2><div class="cs">Séries fracionadas nos 7 dias até ${pnFmtDate(pnKey(tRef))} (papel × peso do RIR, como o Tracker). Traço = mínimo da faixa${tr.vol.deload?" (deload: metade)":""}.</div>
+      ${vol.length?`<div class="vbars">${vol.map(x=>`<div class="vb${x.principal?"":" ind"}" title="${esc(x.nome+": "+pnF(x.v,1)+" séries · faixa "+(x.faixa.max!=null?pnF(x.faixa.min,0)+"–"+pnF(x.faixa.max,0):"≥ "+pnF(x.faixa.min,0)))}">
+        <span class="vn"><i style="background:${x.cor||COR.muted}"></i>${esc(x.nome)}</span><span class="vt"><span class="vf" style="width:${x.v/vmax*100}%;background:${x.st==="abaixo"?COR.amber:COR.s1}"></span><span class="vm" style="left:${x.faixa.min/vmax*100}%"></span>${x.faixa.max!=null?`<span class="vm" style="left:${x.faixa.max/vmax*100}%"></span>`:""}</span>
+        <span class="num vv">${pnF(x.v,1)}</span></div>`).join("")}</div>`:`<div class="empty">Sem séries nos últimos 7 dias.</div>`}</div>
+    <div class="card c5"><h2>Recuperação por músculo</h2><div class="cs">Score do Tracker agora (0 = muito fatigado, 100 = recuperado), pelo τ de cada músculo</div>
+      ${tr.recup.length?`<div class="vbars">${tr.recup.map(x=>`<div class="vb" title="${esc(x.nome+": "+x.score+" · "+x.faixa)}"><span class="vn">${esc(x.nome)}</span><span class="vt"><span class="vf" style="width:${x.score}%;background:${x.score<45?COR.amber:COR.s3}"></span></span><span class="num vv">${x.score}</span></div>`).join("")}</div>`:`<div class="empty">Nenhum treino nos últimos 10 dias.</div>`}</div>
+    <div class="card c12"><h2>Carga semanal</h2><div class="cs">Σ PSE × minutos por semana (7 dias corridos), últimas 8 semanas, e a média das 4 últimas</div>
+      ${tr.carga.semanas.some(w=>w.carga>0)?`<div class="chartbox" style="height:180px"><canvas id="chTreCarga" role="img" aria-label="Carga semanal"></canvas></div>`:`<div class="empty">Sem PSE registrada.</div>`}</div>
+    <div class="card c12"><h2>O que os dados dizem sobre o treino</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
+  </div>`;
+}
+function drawTre(){
+  const r=range(),tRef=tRefOf(r),t=trkData();if(!t||!FICHAS)return;
+  const tr=pnTreino(t,ctlData(),FICHAS,tRef),cores=[COR.s1,COR.s2,COR.s3,COR.s4];
+  const all=tr.anc.flatMap(a=>a.serie.map(p=>p.t));
+  if(all.length){const de=Math.max(Math.min(...all),tRef-180*PN_DAY)-3*PN_DAY,rel=treModo==="rel";
+    mkChart("chTreAnc",{type:"line",data:{datasets:tr.anc.map((a,i)=>({label:a.letra+" · "+a.nome,data:a.serie.filter(p=>p.t>=de&&(!rel||p.rel!=null)).map(p=>({x:p.t,y:rel?p.rel:p.v})),
+      borderColor:cores[i%4],backgroundColor:cores[i%4],borderWidth:2,pointRadius:3,pointHoverRadius:5,tension:.2}))},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"nearest",intersect:false},scales:{x:xTempo(de,tRef),y:yNum(rel?2:0,{grace:"6%"})},
+        plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{title:it=>it.length?pnFmtDate(pnKey(it[0].parsed.x)):"",label:it=>" "+it.dataset.label.split(" · ")[0]+"  "+pnF(it.parsed.y,rel?2:1)+(rel?" × peso":" kg")}}}}});}
+  const w=tr.carga.semanas;
+  if(w.some(x=>x.carga>0))mkChart("chTreCarga",{type:"bar",data:{labels:w.map(x=>pnFmtDay(x.de)),datasets:[
+    {type:"line",label:"Média 4 sem",data:w.map(()=>tr.carga.media4),borderColor:COR.txt,borderDash:[4,4],borderWidth:1.2,pointRadius:0,pointHoverRadius:0,order:0},
+    {label:"Carga",data:w.map(x=>x.carga),backgroundColor:w.map((x,i)=>i===w.length-1?COR.s1:"rgba(79,141,239,.45)"),borderRadius:4,borderSkipped:"bottom",order:1}]},
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false},ticks:{color:COR.tick,font:{family:"'IBM Plex Mono',monospace"}}},y:yNum(0,{beginAtZero:true})},
+      plugins:{legend:{display:false},tooltip:{...tipBase,filter:it=>it.dataset.label==="Carga",callbacks:{title:it=>it.length?"semana de "+pnFmtDate(w[it[0].dataIndex].de):"",label:it=>{const x=w[it.dataIndex];return " "+pnF(x.carga,0)+" UA"+(x.pse!=null?" · PSE média "+pnF(x.pse,1):"");}}}}}});
+}
+
+// ---------------- tela Sono e prontidão (F4.3, F4.4) ----------------
+function viewSon(){
+  const r=range(),c=ctlData(),t=trkData(),tRef=tRefOf(r);
+  if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
+  const sn=pnSono(c,tRef),pl=pnPlacarSono(sn),sd=pnSonoDesempenho(c,t,tRef),h=sn.hoje;
+  const insAll=pnInsights(c,t,tRef,FICHAS).filter(i=>i.dom==="son");
+  const comp=h?h.p.comp:{},cmp=(nome,x,txt)=>x?`<div class="rw"><span>${nome}<small>${esc(txt)}</small></span><span class="num">${Math.round(x.v)}</span></div>`:"";
+  // heatmap: um ano por linha, uma célula por semana (média de horas)
+  const anos={};sn.semanas.forEach(w=>{const iw=pnIsoWeek(w.de),y=iw.ano,wk=iw.semana;(anos[y]=anos[y]||{})[wk]=w;});
+  const cor=v=>v==null?"var(--panel-2)":v<6?COR.amber:`rgba(79,141,239,${Math.min(1,0.25+(v-6)/2.5*0.75).toFixed(2)})`;
+  const heat=Object.keys(anos).sort().map(y=>`<div class="hy"><span class="num hyl">${y}</span><div class="hr">${Array.from({length:53},(_,i)=>{const w=anos[y][i+1];return `<i style="background:${cor(w&&w.v)}"${w?` title="semana de ${pnFmtDate(w.de)}: ${pnF(w.v,1)} h (${w.n} noites)"`:""}></i>`;}).join("")}</div></div>`).join("");
+  return `<div class="g12">${semDados()}
+    <div class="card c12 kpis">
+      ${kpiH("Placar de sono",pl?String(pl.v):"—","de 100",pl?`<span class="state ${pl.estado}">${NIVEL_LBL[pl.estado]}</span>`:"sem dado do relógio")}
+      ${kpiH("Prontidão",h?String(h.p.v):"—","de 100",h?pnFmtDate(h.k):"precisa de 2 de 3: HRV, FC mínima, sono")}
+      ${kpiH("Sono (7 d)",sn.media7!=null?pnF(sn.media7,1):"—","h",sn.n7?sn.n7+" noites"+(sn.sdDeitar!=null?" · deitar ± "+pnF(sn.sdDeitar,0)+" min":""):"sem noites")}
+      ${kpiH("HRV (7 d)",sn.hrv.avg7!=null?pnF(sn.hrv.avg7,0):"—","ms",sn.hrv.base!=null?"base "+pnF(sn.hrv.base,0)+" · z "+pnF(sn.hrv.z,1,true):"base precisa de 14 noites")}
+      ${kpiH("SpO2 (14 d)",sn.o2?sn.o2.nLow+" de "+sn.o2.n:"—","",sn.o2?"noites com mínima < "+sn.o2.cut+"% (relógio)":"sem SpO2")}
+    </div>
+    <div class="card c8"><h2>Prontidão</h2><div class="cs">Índice diário dos últimos 28 dias: HRV e FC mínima contra a sua base (60 noites antes) e as horas de sono. Âmbar abaixo de 50.</div>
+      ${sn.pront.some(x=>x.p)?`<div class="chartbox" style="height:220px"><canvas id="chSonPront" role="img" aria-label="Prontidão diária"></canvas></div>`:`<div class="empty">Precisa de pelo menos 2 de 3 (HRV, FC mínima, sono) e 14 noites de base.</div>`}</div>
+    <div class="c4" style="display:flex;flex-direction:column;gap:14px">
+      <div class="card"><h2>Hoje, por componente</h2><div class="cs">${h?pnFmtDate(h.k)+" · cada um de 0 a 100 (50 = na sua base)":"sem dado"}</div>
+        ${h?`<div class="rows">${cmp("HRV",comp.hrv,comp.hrv?pnF(comp.hrv.val,0)+" ms · base "+pnF(comp.hrv.base,0):"")}${cmp("FC mínima",comp.fc,comp.fc?pnF(comp.fc.val,0)+" bpm · base "+pnF(comp.fc.base,0):"")}${cmp("Sono",comp.sono,comp.sono?pnF(comp.sono.val,1)+" h":"")}</div>`:""}</div>
+      <div class="card"><h2>De onde vem o placar</h2>${placarCard(pl,"Sem dado do relógio.")}</div>
+    </div>
+    <div class="card c12"><h2>Todos os anos de sono</h2><div class="cs">Média de horas por semana (uma linha por ano). Âmbar = menos de 6 h; azul mais forte = mais horas. ${sn.horas.length} noites.</div>
+      ${heat?`<div class="heat">${heat}</div><div class="legend" style="margin-top:8px"><span><i class="band" style="background:${COR.amber};opacity:1"></i>&lt; 6 h</span><span><i class="band" style="background:rgba(79,141,239,.35);opacity:1"></i>6–7 h</span><span><i class="band" style="background:rgba(79,141,239,1);opacity:1"></i>8 h ou mais</span></div>`:`<div class="empty">Sem horas de sono no diário do Control.</div>`}</div>
+    <div class="card c6"><h2>Sono da véspera × desempenho</h2><div class="cs">Cada ponto é um treino: horas dormidas na noite anterior × desempenho (e1RM contra a mediana dos 60 dias antes)</div>
+      ${sd.pares.length?`<div class="chartbox" style="height:220px"><canvas id="chSonDes" role="img" aria-label="Sono e desempenho"></canvas></div>
+      <div class="cs" style="margin:8px 0 0">${sd.dif?`Menos de 6 h × 7 h ou mais: <b>${pnF(sd.dif.d,1,true)} p.p.</b> (IC 95% ${pnF(sd.dif.ci[0],1)} a ${pnF(sd.dif.ci[1],1)}) · ${sd.dif.nCurto} × ${sd.dif.nBom} treinos · associação, não causa`:`${sd.pares.length} treinos com sono anotado; a comparação precisa de 20 e 5 em cada grupo.`}</div>`:`<div class="empty">Sem treinos com sono anotado na noite anterior.</div>`}</div>
+    <div class="card c6"><h2>HRV e FC mínima</h2><div class="cs">Últimos 90 dias (dois gráficos, cada um na sua escala)</div>
+      <div class="chartbox" style="height:110px"><canvas id="chSonHrv" role="img" aria-label="HRV no sono"></canvas></div>
+      <div class="chartbox" style="height:110px;margin-top:8px"><canvas id="chSonFc" role="img" aria-label="FC mínima no sono"></canvas></div></div>
+    <div class="card c12"><h2>O que os dados dizem sobre sono e prontidão</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
+  </div>`;
+}
+function drawSon(){
+  const r=range(),tRef=tRefOf(r),c=ctlData();if(!c)return;
+  const sn=pnSono(c,tRef),sd=pnSonoDesempenho(c,trkData(),tRef);
+  const pr=sn.pront;
+  if(pr.some(x=>x.p))mkChart("chSonPront",{type:"bar",data:{labels:pr.map(x=>pnFmtDay(x.k)),datasets:[{label:"Prontidão",data:pr.map(x=>x.p?x.p.v:null),
+    backgroundColor:pr.map(x=>x.p&&x.p.v<50?COR.amber:"rgba(194,103,191,.8)"),borderRadius:3,borderSkipped:"bottom"}]},
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false},ticks:{color:COR.tick,maxTicksLimit:8,maxRotation:0,font:{family:"'IBM Plex Mono',monospace"}}},y:yNum(0,{min:0,max:100})},
+      plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{label:it=>{const p=pr[it.dataIndex].p;if(!p)return "";const c=p.comp;return [" Prontidão "+p.v].concat(c.hrv?[" HRV "+Math.round(c.hrv.v)]:[],c.fc?[" FC mín. "+Math.round(c.fc.v)]:[],c.sono?[" Sono "+Math.round(c.sono.v)]:[]);}}}}}});
+  if(sd.pares.length)mkChart("chSonDes",{type:"scatter",data:{datasets:[{label:"Treinos",data:sd.pares.map(p=>({x:p.sono,y:p.des,k:p.k})),
+    backgroundColor:sd.pares.map(p=>p.sono<6?COR.amber:COR.s1),pointRadius:4,pointHoverRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{color:COR.grid},ticks:{color:COR.tick,callback:v=>pnF(v,0)+" h"},title:{display:true,text:"sono na noite anterior",color:COR.tick}},
+      y:yNum(0,{title:{display:true,text:"desempenho (%)",color:COR.tick}})},
+      plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{label:it=>{const p=it.raw;return " "+pnFmtDate(p.k)+" · "+pnF(p.x,1)+" h · "+pnF(p.y,1,true)+"%";}}}}}});
+  const de=tRef-90*PN_DAY;
+  [["chSonHrv","sleepHrv",COR.s3," ms"],["chSonFc","sleepHrMin",COR.s5," bpm"]].forEach(([id,fld,cl,u])=>{
+    const pts=pnNoites(c.daily,fld,tRef).filter(x=>x.t>=de);
+    if(!pts.length){const el=document.getElementById(id);if(el){const g=el.getContext("2d");g.fillStyle=COR.muted;g.font="12px 'IBM Plex Sans'";g.fillText("Sem "+(fld==="sleepHrv"?"HRV":"FC mínima")+" no período",8,20);}return;}
+    mkChart(id,{type:"line",data:{datasets:[{label:fld==="sleepHrv"?"HRV":"FC mínima",data:pts.map(x=>({x:x.t,y:x.v})),borderColor:cl,backgroundColor:cl,borderWidth:1.5,pointRadius:1.5,tension:.25}]},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"nearest",axis:"x",intersect:false},scales:{x:{...xTempo(de,tRef),ticks:{display:id==="chSonFc",color:COR.tick,maxTicksLimit:6,maxRotation:0,font:{family:"'IBM Plex Mono',monospace"},callback:v=>pnFmtDay(pnKey(v))}},y:yNum(0,{grace:"10%",ticks:{color:COR.tick,maxTicksLimit:3,font:{family:"'IBM Plex Mono',monospace"}}})},
+        plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{title:it=>it.length?pnFmtDate(pnKey(it[0].parsed.x)):"",label:it=>" "+it.dataset.label+"  "+pnF(it.parsed.y,0)+u}}}}});
+  });
+}
+
+// ---------------- tela Adesão (F5) ----------------
+const HEATC={none:"#2A3038",low:"#8C2F25",mid:"#F0B44C",high:"#3FC28A",alt:"#4F8DEF"};   // = HEAT do Control
+const heatOf=(t,v)=>v==null?HEATC.none:t==="doses"?HEATC.alt:v>=0.85?HEATC.high:v>=0.35?HEATC.mid:HEATC.low;
+function viewAde(){
+  const r=range(),c=ctlData(),t=trkData(),tRef=tRefOf(r);
+  if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
+  const ad=pnAdesao(c,tRef),pl=pnPlacarAde(ad),T=ad.tr,sems=pnSemanasCusto(c,t,tRef,ad);
+  const insAll=pnInsights(c,t,tRef,FICHAS).filter(i=>i.dom==="ade");
+  const pc=x=>x.pct==null?"—":x.pct+"%";
+  const dias=ad.dias.slice(-91),MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+  const cab=dias.map((d,i)=>{const dd=new Date(pnNoon(d.k));return dd.getDate()===1||i===0?`<span class="cm" style="grid-column:${i+1}">${MES[dd.getMonth()]}</span>`:"";}).join("");
+  const nomeDia=["dom","seg","ter","qua","qui","sex","sáb"];
+  const cal=PN_TRILHAS.map(([tr,nome])=>`<div class="crow"><span class="cn">${esc(nome)}</span><div class="cc">${dias.map(d=>{const v=d.o[tr],dd=new Date(pnNoon(d.k));
+    return `<i style="background:${heatOf(tr,v)}${dd.getDay()===1?";margin-left:3px":""}" title="${esc(nome+" · "+nomeDia[dd.getDay()]+" "+pnFmtDate(d.k)+": "+(v==null?"sem registro":tr==="doses"?"dose registrada":Math.round(v*100)+"%"))}"></i>`;}).join("")}</div>
+    <span class="num cp">${tr==="doses"?(ad.doses.filter(x=>x.ativo).length?Math.round(ad.doses.filter(x=>x.ativo).reduce((s,x)=>s+Math.min(100,x.pct),0)/ad.doses.filter(x=>x.ativo).length)+"%":"—"):pc(T[tr].d28)}</span></div>`).join("");
+  const tab=PN_TRILHAS.filter(([tr])=>tr!=="doses").map(([tr,nome])=>{const x=T[tr],d=x.d7.pct!=null&&x.ant.pct!=null?x.d7.pct-x.ant.pct:null;
+    return `<tr><td>${esc(nome)}</td><td class="n">${pc(x.d7)}</td><td class="n">${pc(x.d28)}</td><td class="n hide-m">${pc(x.d84)}</td><td class="n">${d==null?"—":`<span class="${d<=-15?"dn":d>=15?"up":"eq"}">${pnF(d,0,true)}</span>`}</td>
+      <td class="hide-m">${spark(x.sem.map(v=>v==null?0:v),COR.s4)}</td></tr>`;}).join("");
+  const custos=PN_CUSTOS.map(([tr,res,nome,rl,u,dec])=>{const k=pnCusto(sems.map(s=>({tr:s[tr],res:s[res]})));
+    return `<div class="rw"><span>${esc(nome)} → ${esc(rl)}<small>${k.dif==null?`precisa de 3 semanas ≥ 80% e 3 < 60% (há ${k.nB} e ${k.nR})`:`${k.nB} × ${k.nR} semanas · IC 95% ${pnF(k.ci[0],dec)} a ${pnF(k.ci[1],dec)} ${u}`}</small></span>
+      <span class="num">${k.dif==null?"—":pnF(k.mB,dec,true)+" × "+pnF(k.mR,dec,true)}</span></div>`;}).join("");
+  return `<div class="g12">${semDados()}
+    <div class="card c12 kpis">
+      ${kpiH("Placar de adesão",pl?String(pl.v):"—","de 100",pl?`<span class="state ${pl.estado}">${NIVEL_LBL[pl.estado]}</span> · ${ad.seq} dias seguidos com registro`:"sem registros")}
+      ${kpiH("Suplementos",pc(T.supl.d7),"",`7 d · 30 d ${pnJanela(ad.dias,"supl",pnKey(tRef),30).pct??"—"}%`)}
+      ${kpiH("Dieta",pc(T.dieta.d28),"",`4 sem · 12 sem ${pc(T.dieta.d84)}`)}
+      ${kpiH("Treino no plano",pc(T.treino.d28),"",`4 sem · 12 sem ${pc(T.treino.d84)}`)}
+      ${kpiH("Proteína",pc(T.prot.d28),"",ad.metaProt?`dias com ≥ ${ad.metaProt} g (28 d)`:"sem meta (peso ou g/kg)")}
+    </div>
+    <div class="card c12"><h2>Calendário</h2><div class="cs">Últimos 91 dias, uma linha por hábito. Verde ≥ 85% · âmbar 35–85% · vermelho abaixo · cinza sem registro; doses em azul (dia com aplicação). À direita, 28 dias.</div>
+      <div class="cal-wrap"><div class="cal"><div class="crow head"><span class="cn"></span><div class="cc chd">${cab}</div><span class="cp"></span></div>${cal}</div></div></div>
+    <div class="card c7"><h2>Por hábito</h2><div class="cs">Mesmas contas do Control: suplementos contam dia sem registro como 0; os outros, só os dias com registro. Δ = 7 dias contra as 4 semanas anteriores.</div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Hábito</th><th class="n">7 d</th><th class="n">28 d</th><th class="n hide-m">84 d</th><th class="n">Δ</th><th class="hide-m">12 semanas</th></tr></thead><tbody>${tab}</tbody></table></div></div>
+    <div class="card c5"><h2>Doses (28 dias)</h2><div class="cs">Aplicações registradas × esperadas pela cadência do cadastro do Control (ancilares fora)</div>
+      ${ad.doses.length?`<div class="vbars">${ad.doses.map(x=>`<div class="vb" title="${esc(x.nome+": "+x.actual+" de "+x.expected+(x.ativo?"":" · fora do ciclo"))}"><span class="vn">${esc(x.nome)}</span><span class="vt"><span class="vf" style="width:${Math.min(100,x.pct)}%;background:${x.pct>=90?COR.s3:COR.amber}"></span></span><span class="num vv">${x.actual}/${x.expected}</span></div>`).join("")}</div>`:`<div class="empty">Nenhuma droga no ciclo.</div>`}</div>
+    <div class="card c12"><h2>Custo da falha</h2><div class="cs">Últimas 16 semanas: média do resultado nas semanas com o hábito ≥ 80% × abaixo de 60%. Associação, não causa: outras coisas mudam junto.</div><div class="rows">${custos}</div></div>
+    <div class="card c12"><h2>O que os dados dizem sobre a adesão</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
+  </div>`;
+}
+function drawAde(){const w=document.querySelector(".cal-wrap");if(w&&w.scrollWidth>w.clientWidth)w.scrollLeft=w.scrollWidth;}
+
 function viewAju(){
   const now=Date.now();
   let conta;
@@ -3631,6 +4137,8 @@ function viewAju(){
   </div>`;
 }
 const INS_NOME={I0:"Poucas pesagens",I1:"Ritmo do peso",I2:"Qualidade da perda",I2b:"Bioimpedância antiga",I3:"Proteína",I4:"Resposta ao GLP-1",I20:"Projeção da meta",
+  I10:"Força dos âncoras",I11:"Volume por músculo",I12:"Carga e deload",I13:"Prontidão",I14:"Sono × desempenho",I15:"SpO2 no sono",I16s:"Sono curto",
+  I16:"Adesão da semana",I16d:"Doses abaixo da cadência",I17:"Custo da falha",
   I5:"Hematócrito",I6:"Pressão arterial",I7:"Fora da meta ou faixa",I7b:"Marcador indo para a borda",I8:"Retestes",I9:"FC no sono"};
 const insNome=id=>{const [a,k]=String(id).split(":");const m=k&&CTL.LAB_CAT.find(x=>x[0]===k);return (INS_NOME[a]||a)+(k?": "+(m?m[1]:k):"");};
 function dispList(){
@@ -3641,7 +4149,7 @@ function dispList(){
 const CTL_VER=(document.getElementById("calc-control").textContent.match(/Control v([\d.]+)/)||[])[1]||"?";
 const TRK_VER=(document.getElementById("calc-tracker").textContent.match(/Tracker v([\d.]+)/)||[])[1]||"?";
 // telas com conteúdo próprio (as outras mostram a fase do roadmap e os dados que vão usar)
-const VIEW_FN={semana:[viewSemana,drawSemana],comp:[viewComp,drawComp],seg:[viewSeg,drawSeg],lin:[viewLin,drawLin],aju:[viewAju,null]};
+const VIEW_FN={semana:[viewSemana,drawSemana],comp:[viewComp,drawComp],seg:[viewSeg,drawSeg],lin:[viewLin,drawLin],tre:[viewTre,drawTre],son:[viewSon,drawSon],ade:[viewAde,drawAde],aju:[viewAju,null]};
 function render(){
   renderSide();renderHead();killCharts();
   const v=viewOf(cur),fn=VIEW_FN[v.id];
@@ -3656,10 +4164,11 @@ document.addEventListener("click",async e=>{
   const ng=e.target.closest("[data-g]");if(ng){const first=VIEWS.find(v=>v.grupo===ng.dataset.g);if(first)goView(first.id);return;}
   const go=e.target.closest("[data-go]");if(go){goView(go.dataset.go);return;}
   const pk=e.target.closest("#perKind [data-k]");if(pk){per={kind:pk.dataset.k,off:0};lsSet("painel_periodo",per);render();return;}
+  const tm=e.target.closest("[data-tm]");if(tm){treModo=tm.dataset.tm;render();return;}
   const mr=e.target.closest("[data-mk]");if(mr){selMk=mr.dataset.mk;render();return;}
   const cg=e.target.closest("[data-chg]");if(cg){selChg=cg.dataset.chg;render();return;}
   const di=e.target.closest("[data-dis]");if(di){
-    const r=range(),all=pnInsights(ctlData(),trkData(),tRefOf(r)),ins=all.find(i=>i.id===di.dataset.dis);if(!ins)return;
+    const r=range(),all=pnInsights(ctlData(),trkData(),tRefOf(r),FICHAS),ins=all.find(i=>i.id===di.dataset.dis);if(!ins)return;
     docSave(pnDispensar(PDOC,ins,Date.now()));render();
     toast("Insight dispensado — volta se piorar",()=>{docSave(pnReativar(PDOC,ins.id,Date.now()));render();});return;}
   const re=e.target.closest("[data-reat]");if(re){docSave(pnReativar(PDOC,re.dataset.reat,Date.now()));render();toast("O insight volta a aparecer");return;}
@@ -3672,6 +4181,7 @@ document.addEventListener("click",async e=>{
     catch(err){toast("Não foi possível enviar o link agora");}
     a.disabled=false;return;
   }
+  if(act==="todos"){insTodos=!insTodos;render();return;}
   if(act==="agora"){refresh(true);return;}
   if(act==="sair"){const c=sbClient();try{await c.auth.signOut();}catch(err){}D.user=null;renderSync();render();toast("Saiu — o retrato continua neste aparelho");return;}
   if(act==="limpar"){await idbClear();setData(null,null);D.lido=0;render();renderSync();toast("Retrato apagado deste aparelho");if(D.user)refresh(false);return;}
