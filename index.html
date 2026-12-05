@@ -200,6 +200,20 @@ button.tag{cursor:pointer}button.tag:hover{color:var(--act)}
 .cc i{display:block;height:16px;border-radius:2px}
 .chd{height:14px}.cm{font-size:var(--fs-1);color:var(--faint);font-family:'IBM Plex Mono',monospace;white-space:nowrap}
 .cp{font-size:var(--fs-2);text-align:right}
+.fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 14px}
+.field select{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;min-height:44px;font-size:var(--fs-4);color:var(--txt)}
+.pair{display:flex;gap:6px}.pair input{min-width:0;flex:1}
+.btn.sm{min-height:34px;padding:4px 10px;font-size:var(--fs-2)}
+.etab td small{display:block;font-size:var(--fs-1);color:var(--faint)}
+.etab tr.sub td{padding-top:0;border-bottom:1px solid var(--line)}
+.chipc{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-1);color:var(--muted);background:var(--panel-2);border-radius:var(--r-pill);padding:2px 4px 2px 10px;margin:0 6px 6px 0;font-family:'IBM Plex Mono',monospace}
+.chipc .x{background:none;border:0;color:var(--muted);cursor:pointer;width:24px;height:24px;border-radius:50%;font-size:var(--fs-4);line-height:1}.chipc .x:hover{color:var(--txt);background:var(--panel-3)}
+.sl{margin:12px 0}.sl label{display:flex;justify-content:space-between;font-size:var(--fs-3);color:var(--muted);margin-bottom:4px}.sl label b{color:var(--txt);font-family:'IBM Plex Mono',monospace;font-weight:500}
+.sl input[type=range]{width:100%;accent-color:var(--act);height:32px}.sl .k{font-size:var(--fs-2);color:var(--faint)}
+.dotc{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.stab td small{display:block;font-size:var(--fs-1);color:var(--faint)}
+.eact{display:inline-flex;gap:6px;margin-left:4px;vertical-align:middle}
+.cform{background:var(--panel-2);border-radius:var(--r-sm);padding:12px 14px}
 .bigv{display:flex;align-items:baseline;gap:8px;margin:4px 0 10px}.bigv b{font-size:var(--fs-6);font-weight:500;letter-spacing:-1px}
 .info{background:var(--panel-2);border-radius:var(--r-sm);padding:12px 14px;font-size:var(--fs-3);color:var(--muted)}
 .info b{color:var(--txt)}
@@ -247,6 +261,7 @@ ul.plain li{margin:3px 0}
   .g12>*{grid-column:1/-1!important}
   .card{padding:14px;border-radius:14px}
   .kpis{grid-template-columns:1fr 1fr}
+  .fgrid{grid-template-columns:1fr 1fr}
   .ins{grid-template-columns:4px 1fr}.ins .r{grid-column:2;flex-direction:row;align-items:center;margin-top:6px}.ins .r .spark{display:none}
   .score .why{display:none}
   #toast{bottom:calc(80px + env(safe-area-inset-bottom))}
@@ -281,7 +296,7 @@ ul.plain li{margin:3px 0}
 </div>
 <nav class="tabbar" id="tabbar" aria-label="Grupos"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
-<div id="verFooter" hidden>Painel · v0.60</div>
+<div id="verFooter" hidden>Painel · v0.80</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
@@ -2871,11 +2886,12 @@ function pnInsightsComp(cp,nowMs){
   return out;
 }
 // F = fichas do Tracker (sem elas, os insights de treino ficam de fora)
-function pnInsights(ctl,trk,nowMs,F){
+function pnInsights(ctl,trk,nowMs,F,est){
   const cp=pnComp(ctl,nowMs),sg=pnSeg(ctl,nowMs),tre=F?pnInsightsTre(pnTreino(trk,ctl,F,nowMs),cp,nowMs):[];
   const sn=pnSono(ctl,nowMs),so=pnInsightsSono(sn,pnSonoDesempenho(ctl,trk,nowMs),nowMs);
   const ad=pnAdesao(ctl,nowMs),ade=pnInsightsAde(ad,pnSemanasCusto(ctl,trk,nowMs,ad),nowMs);
-  return pnInsightsComp(cp,nowMs).concat(pnInsightsSeg(sg,nowMs),tre,so,ade).sort((a,b)=>PN_NIVEL[a.nivel]-PN_NIVEL[b.nivel]||b.conf-a.conf);
+  const eq=est?pnInsightsEst(pnEstoque(ctl,est,nowMs),nowMs):[];
+  return pnInsightsComp(cp,nowMs).concat(pnInsightsSeg(sg,nowMs),tre,so,ade,eq).sort((a,b)=>PN_NIVEL[a.nivel]-PN_NIVEL[b.nivel]||b.conf-a.conf);
 }
 
 // ============================================================
@@ -3373,12 +3389,118 @@ function pnInsightsAde(ad,sems,nowMs){
   return out;
 }
 // ============================================================
+// F6 — estoque e custo (pura). Cadastro e compras ficam no documento do Painel (painel_data); o consumo vem das doses
+// registradas no Control (mg de cada aplicação). Só EAA, ancilares/orais e GLP-1 (suplementos fora, decisão de 05/12/2026).
+// ============================================================
+const PN_FORMAS=[["frasco","Frasco"],["caneta","Caneta"],["comprimido","Comprimido"],["ampola","Ampola"]];
+const pnBRL=v=>v==null||!isFinite(v)?"—":"R$ "+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+// número digitado em pt-BR ("1.234,5" ou "12,5") → número ou null
+// ponto em grupos de 3 sem vírgula ("1.900") é milhar; "2.5" segue decimal
+function pnNum(s){if(s==null)return null;let t=String(s).trim().replace(/\s/g,"").replace(/^R\$/i,"");if(!t)return null;
+  if(/,/.test(t))t=t.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,"");const v=+t;return isFinite(v)?v:null;}
+// doses da droga no Control → [{t, mg}]
+function pnDosesDroga(ctl,kind,droga,nowMs){
+  const arr=kind==="glp1"?((ctl||{}).glp1||[]):((ctl||{}).injections||[]);
+  return arr.filter(i=>i&&i.drug===droga&&i.date&&i.doseMg>0).map(i=>({t:+new Date(i.date),mg:+i.doseMg})).filter(x=>isFinite(x.t)&&x.t<=nowMs).sort((a,b)=>a.t-b.t);
+}
+// Situação de cada item: comprado, consumido desde a 1ª compra, restante, ritmo, dias até acabar, preço por mg e custo/semana
+function pnEstoque(ctl,est,nowMs){
+  const E=est||{},itens=Object.values(E.itens||{}).filter(x=>x&&!x.off&&x.droga),prazo=(E.prazo&&E.prazo.v)||14,C=ctl||{};
+  return {prazo,itens:itens.map(it=>{
+    const compras=(it.compras||[]).filter(c=>c&&c.data&&c.qtd>0).slice().sort((a,b)=>a.data.localeCompare(b.data));
+    const mgUn=it.mgUn>0?+it.mgUn:null,comprado=mgUn?compras.reduce((s,c)=>s+c.qtd*mgUn,0):null,gasto=compras.reduce((s,c)=>s+(c.preco>0?+c.preco:0),0);
+    const ini=compras.length?pnNoon(compras[0].data)-PN_DAY/2:null,ds=pnDosesDroga(C,it.kind,it.droga,nowMs);
+    const consumido=ini==null?0:ds.filter(d=>d.t>=ini).reduce((s,d)=>s+d.mg,0);
+    const rec=ds.filter(d=>d.t>nowMs-28*PN_DAY);
+    const defs=(it.kind==="glp1"?C.glp1Drugs:C.drugs)||[],def=defs.find(d=>d&&d.name===it.droga)||{};
+    let ritmo=null,base="";
+    if(rec.length>=2){ritmo=rec.reduce((s,d)=>s+d.mg,0)/28;base="doses dos últimos 28 dias";}
+    else if(def.doseTarget>0&&def.cadence>0){ritmo=def.doseTarget/def.cadence;base="dose e cadência do cadastro";}
+    const restante=comprado==null?null:comprado-consumido;
+    const dias=restante!=null&&ritmo>0?restante/ritmo:null;
+    const precoMg=comprado>0&&gasto>0?gasto/comprado:null;
+    return {...it,compras,mgUn,comprado,consumido,restante,unidades:restante!=null&&mgUn?restante/mgUn:null,gasto,ritmo,base,
+      dias,fim:dias!=null&&dias>=0?nowMs+dias*PN_DAY:null,precoMg,custoSem:precoMg&&ritmo?ritmo*7*precoMg:null,ultDose:ds.length?ds[ds.length-1].t:null};
+  }).sort((a,b)=>(a.dias==null?1e9:a.dias)-(b.dias==null?1e9:b.dias))};
+}
+// Custo das doses registradas (mg × preço por mg do item) por fase e por semana. Doses sem preço cadastrado ficam fora.
+function pnCustoDoses(ctl,est,nowMs){
+  const st=pnEstoque(ctl,est,nowMs),preco={};
+  st.itens.forEach(i=>{if(i.precoMg)preco[i.kind+"|"+i.droga]=i.precoMg;});
+  const doses=[];[["eaa",(ctl||{}).injections||[]],["glp1",(ctl||{}).glp1||[]]].forEach(([k,arr])=>arr.forEach(d=>{
+    if(!d||!d.date||!(d.doseMg>0))return;const p=preco[k+"|"+d.drug];if(!p)return;const t=+new Date(d.date);if(t<=nowMs)doses.push({t,r:d.doseMg*p,drug:d.drug});}));
+  const fases=pnFases(ctl,nowMs).map(f=>{const v=doses.filter(d=>d.t>=f.de&&d.t<(f.ate===nowMs?nowMs+1:f.ate));const sem=Math.max(1,(f.ate-f.de)/(7*PN_DAY));
+    const tot=v.reduce((s,d)=>s+d.r,0);return {nome:f.nome,tipo:f.tipo,de:f.de,ate:f.ate,total:tot,porSem:tot/sem,n:v.length};}).filter(f=>f.n);
+  const hoje=pnKey(nowMs),semanas=[];
+  for(let w=15;w>=0;w--){const ate=pnAddDays(hoje,-7*w),de=pnAddDays(ate,-6),a=pnNoon(de)-PN_DAY/2,b=pnNoon(ate)+PN_DAY/2;
+    semanas.push({de,total:doses.filter(d=>d.t>=a&&d.t<b).reduce((s,d)=>s+d.r,0)});}
+  const d28=doses.filter(d=>d.t>nowMs-28*PN_DAY).reduce((s,d)=>s+d.r,0);
+  return {fases,semanas,d28,semPreco:st.itens.filter(i=>!i.precoMg).map(i=>i.droga)};
+}
+function pnInsightsEst(st,nowMs){
+  const out=[];
+  st.itens.forEach(i=>{
+    if(i.restante!=null&&i.restante<0)out.push({id:"I18:"+i.id,dom:"ext",nivel:"nt",conf:3,tela:"est",frase:"*"+i.droga+"*: as doses registradas desde a 1ª compra passam do comprado em "+pnF(-i.restante,0)+" mg. Falta cadastrar alguma compra?",ev:["comprado "+pnF(i.comprado,0)+" mg","consumido "+pnF(i.consumido,0)+" mg"]});
+    else if(i.dias!=null){const ev=[pnF(i.restante,0)+" mg restantes"+(i.unidades!=null?" (~"+pnF(i.unidades,1)+" "+i.forma+(i.unidades>=2?"s":"")+")":""),"ritmo pelas "+i.base,"prazo de compra "+st.prazo+" d"];
+      const quando="acaba em *~"+Math.max(0,Math.round(i.dias))+" dias* ("+pnFmtDate(pnKey(i.fim))+")";
+      if(i.dias<=st.prazo)out.push({id:"I18:"+i.id,dom:"ext",nivel:"at",conf:2,tela:"est",frase:"*"+i.droga+"* "+quando+", dentro do prazo de compra.",ev,tema:"Comprar "+i.droga+": acaba em ~"+Math.max(0,Math.round(i.dias))+" dias"});
+      else if(i.dias<=st.prazo+14)out.push({id:"I18:"+i.id,dom:"ext",nivel:"nt",conf:2,tela:"est",frase:"*"+i.droga+"* "+quando+".",ev});}
+  });
+  return out;
+}
+// ============================================================
+// F7 — simulador "e se" (puro). Projeção, não prescrição: ritmo constante em %/semana, faixa de incerteza que abre com o
+// horizonte, %GC pela fração de gordura na perda. Metas vêm do Control; um cenário só guarda parâmetros (painel_data).
+// ============================================================
+const PN_SIM={kcalKg:7700,semMax:104,larguraPadrao:0.15,cenariosMax:3};
+// déficit (kcal/dia) → ritmo %/semana para o peso atual (7.700 kcal ≈ 1 kg; aproximação, a perda real desacelera)
+const pnDeficitRitmo=(kcal,peso)=>peso>0&&kcal!=null?-(kcal*7/PN_SIM.kcalKg)/peso*100:null;
+const pnRitmoDeficit=(r,peso)=>peso>0&&r!=null?-r/100*peso*PN_SIM.kcalKg/7:null;
+// Cenário a partir de agora: {ritmo %/sem, meta kg, frac (fração de gordura na perda), largura (±%/sem da faixa)}
+// p0 = {peso, bf (%), t}. → {pts:[{t, v, lo, hi, bf}], chegada:{sem, t, tLo, tHi}|null, naMeta:{bf, magra, gordura}|null}
+function pnSimular(p0,c){
+  if(!p0||!(p0.peso>0)||!c||c.ritmo==null)return null;
+  const r=c.ritmo/100,h=(c.largura!=null?c.largura:PN_SIM.larguraPadrao)/100,frac=c.frac!=null?c.frac:0.75;
+  const gord0=p0.bf!=null?p0.peso*p0.bf/100:null,pts=[];
+  const perder=c.meta!=null&&c.meta<p0.peso,ganhar=c.meta!=null&&c.meta>p0.peso;
+  const sem=f=>{if(c.meta==null||f<=0||f===1)return null;const w=Math.log(c.meta/p0.peso)/Math.log(f);return w>0&&w<=PN_SIM.semMax?w:null;};
+  const chegada=(perder&&r<0)||(ganhar&&r>0)?sem(1+r):null;
+  const fim=Math.min(PN_SIM.semMax,chegada!=null?Math.ceil(chegada*1.35)+2:26);
+  for(let w=0;w<=fim;w++){
+    const v=p0.peso*Math.pow(1+r,w),a=p0.peso*Math.pow(1+r-h,w),b=p0.peso*Math.pow(1+r+h,w);
+    const bf=gord0!=null?Math.max(2,(gord0-(p0.peso-v)*frac)/v*100):null;
+    pts.push({t:p0.t+w*7*PN_DAY,v,lo:Math.min(a,b),hi:Math.max(a,b),bf});
+  }
+  let ch=null;
+  // pontas do ritmo (r ± h): a mais rápida chega antes; ritmo que não chega (ou passa de 2 anos) deixa a ponta aberta (null)
+  if(chegada!=null){const ws=[sem(1+r-h),sem(1+r+h)].filter(x=>x!=null),aberta=ws.length<2;
+    ch={sem:chegada,t:p0.t+chegada*7*PN_DAY,tLo:ws.length?p0.t+Math.min(chegada,...ws)*7*PN_DAY:null,tHi:aberta?null:p0.t+Math.max(chegada,...ws)*7*PN_DAY};}
+  let naMeta=null;
+  if(c.meta!=null&&gord0!=null){const g=gord0-(p0.peso-c.meta)*frac;naMeta={bf:Math.max(2,g/c.meta*100),gordura:g,magra:c.meta-g,dMagra:(c.meta-g)-(p0.peso-gord0)};}
+  return {pts,chegada:ch,naMeta,kgSem:p0.peso*r,deficit:pnRitmoDeficit(c.ritmo,p0.peso)};
+}
+// Ponto de partida e cenário "atual" a partir da composição (pnComp): peso de tendência, último %GC, ritmo e IC das 4 semanas,
+// meta do Control e a fração de gordura da qualidade da perda (ou 75%).
+function pnSimBase(cp,nowMs){
+  const p=cp&&cp.peso;if(!p||p.cur==null)return null;
+  const q=cp.qual&&!cp.qual.so1?cp.qual:null,ult=cp.qual&&cp.qual.ultima;
+  return {p0:{peso:p.cur,bf:ult?ult.bf:null,t:p.ult||nowMs,bfData:ult?ult.k:null},
+    atual:{nome:"Ritmo atual",ritmo:p.ratePct!=null?Math.round(p.ratePct*100)/100:-0.5,meta:p.meta,frac:q&&q.leanShare!=null?Math.round((1-q.leanShare)*100)/100:0.75,
+      largura:p.ci?Math.max(0.05,(p.ci[1]-p.ci[0])/2):PN_SIM.larguraPadrao},
+    temRitmo:p.ratePct!=null,fracMedida:!!(q&&q.leanShare!=null)};
+}
+// ============================================================
 // F1.3 — dispensar insight e o documento próprio do Painel (tabela painel_data, a única em que o Painel escreve)
 // doc = {schemaVersion:1, _syncTs, dispensados:{id:{em, nivel, off?}}}. off:true = "mostrar de novo" (lápide, para a mescla).
 // ============================================================
 const PN_DISP_DIAS=30;
-const pnDocNovo=()=>({schemaVersion:1,_syncTs:0,dispensados:{}});
-function pnDocNorm(d){const o=d&&typeof d==="object"?d:{};return {schemaVersion:1,_syncTs:+o._syncTs||0,dispensados:o.dispensados&&typeof o.dispensados==="object"?{...o.dispensados}:{}};}
+// estoque (F6) = {itens:{id:{id, droga, kind, forma, mgUn, compras:[{id, data, qtd, preco}], em, off?}}, prazo:{v, em}}
+// cenários (F7) = {id:{id, nome, ritmo, meta, frac, largura, em, off?}}
+const pnDocNovo=()=>({schemaVersion:1,_syncTs:0,dispensados:{},estoque:{itens:{},prazo:{v:14,em:0}},cenarios:{}});
+const pnObj=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{};
+function pnDocNorm(d){const o=pnObj(d),e=pnObj(o.estoque),p=pnObj(e.prazo);
+  return {schemaVersion:1,_syncTs:+o._syncTs||0,dispensados:{...pnObj(o.dispensados)},
+    estoque:{itens:{...pnObj(e.itens)},prazo:{v:p.v>0?+p.v:14,em:+p.em||0}},cenarios:{...pnObj(o.cenarios)}};}
 // dispensado volta se piorar (nível mais grave que o da hora) ou depois de PN_DISP_DIAS dias
 function pnDispensado(ins,disp,nowMs){
   const d=disp&&disp[ins.id];if(!d||d.off)return false;
@@ -3393,14 +3515,21 @@ function pnDocMerge(a,b,nowMs){
   new Set([...Object.keys(A.dispensados),...Object.keys(B.dispensados)]).forEach(id=>{
     const x=A.dispensados[id],y=B.dispensados[id],v=!x?y:!y?x:(y.em>x.em?y:x);
     if(v&&!(v.off&&nowMs-v.em>90*PN_DAY))o.dispensados[id]=v;});
+  // estoque: item inteiro por id (vence o `em` mais novo); item apagado = lápide off:true, some depois de 90 dias
+  new Set([...Object.keys(A.estoque.itens),...Object.keys(B.estoque.itens)]).forEach(id=>{
+    const x=A.estoque.itens[id],y=B.estoque.itens[id],v=!x?y:!y?x:((y.em||0)>(x.em||0)?y:x);
+    if(v&&!(v.off&&nowMs-(v.em||0)>90*PN_DAY))o.estoque.itens[id]=v;});
+  o.estoque.prazo=B.estoque.prazo.em>A.estoque.prazo.em?B.estoque.prazo:A.estoque.prazo;
+  new Set([...Object.keys(A.cenarios),...Object.keys(B.cenarios)]).forEach(id=>{
+    const x=A.cenarios[id],y=B.cenarios[id],v=!x?y:!y?x:((y.em||0)>(x.em||0)?y:x);
+    if(v&&!(v.off&&nowMs-(v.em||0)>90*PN_DAY))o.cenarios[id]=v;});
   o._syncTs=Math.max(A._syncTs,B._syncTs);
   return o;
 }
-// compara os dispensados campo a campo (ordem das chaves não importa)
-function pnDocIgual(a,b){
-  const s=d=>{const o=pnDocNorm(d).dispensados;return JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k].em,o[k].nivel,!!o[k].off]));};
-  return s(a)===s(b);
-}
+// JSON com as chaves em ordem (para comparar documentos)
+const pnStable=x=>Array.isArray(x)?"["+x.map(pnStable).join(",")+"]":x&&typeof x==="object"?"{"+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+":"+pnStable(x[k])).join(",")+"}":JSON.stringify(x===undefined?null:x);
+// compara tudo menos o _syncTs (ordem das chaves não importa)
+function pnDocIgual(a,b){const s=d=>{const o=pnDocNorm(d);return pnStable({d:o.dispensados,e:o.estoque,c:o.cenarios});};return s(a)===s(b);}
 // Lê a linha do usuário, mescla com o local e grava se o remoto ficou para trás. Só toca a tabela painel_data.
 // → {doc, enviado, erro}
 async function pnDocSync(client,userId,local,nowMs,device){
@@ -3409,7 +3538,7 @@ async function pnDocSync(client,userId,local,nowMs,device){
     if(r.error)throw r.error;
     const remoto=r.data?r.data.data:null,doc=pnDocMerge(local,remoto,nowMs);
     if(remoto&&pnDocIgual(doc,remoto))return {doc:pnDocNorm(remoto),enviado:false,erro:false};
-    if(!remoto&&!Object.keys(doc.dispensados).length)return {doc,enviado:false,erro:false};
+    if(!remoto&&!Object.keys(doc.dispensados).length&&!Object.keys(doc.estoque.itens).length&&!doc.estoque.prazo.em&&!Object.keys(doc.cenarios).length)return {doc,enviado:false,erro:false};
     doc._syncTs=nowMs;
     const w=await client.from("painel_data").upsert({user_id:userId,data:doc,updated_by_device:device||null},{onConflict:"user_id"});
     if(w.error)throw w.error;
@@ -3425,7 +3554,7 @@ async function pnDocSync(client,userId,local,nowMs,device){
 // Só LÊ control_data e tracker_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="0.60";
+const APP_VERSION="0.80";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -3687,7 +3816,7 @@ function chartProt(id,pr){
 // ---------------- peças de interface ----------------
 const rich=s=>esc(s).replace(/\*([^*]+)\*/g,"<b>$1</b>");
 const NIVEL_LBL={fo:"fora",at:"atenção",nt:"nota",ok:"bom",nd:"sem dado"};
-const DOM_LBL={comp:"Composição",seg:"Segurança",tre:"Treino",ade:"Adesão",son:"Sono"};
+const DOM_LBL={comp:"Composição",seg:"Segurança",tre:"Treino",ade:"Adesão",son:"Sono",ext:"Estoque"};
 function spark(a,c){if(!a||a.length<2)return "";const W=110,H=30,mn=Math.min(...a),mx=Math.max(...a),r=mx-mn||1;
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${a.map((v,i)=>(i*W/(a.length-1)).toFixed(1)+","+(H-2-(v-mn)/r*(H-4)).toFixed(1)).join(" ")}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;}
 const confHtml=n=>`<span class="conf" title="confiança ${["","baixa","média","alta"][n]||"—"}">confiança ${["","baixa","média","alta"][n]||"—"} ${[1,2,3].map(i=>`<i class="${i<=n?"f":""}"></i>`).join("")}</span>`;
@@ -3727,7 +3856,7 @@ function viewSemana(){
   const snP=pnPlacarSono(pnSono(c,tRef)),snPrev=pnPlacarSono(pnSono(c,tRefOf(rp)));
   const adP=pnPlacarAde(pnAdesao(c,tRef)),adPrev=pnPlacarAde(pnAdesao(c,tRefOf(rp))),serieA=[];for(let i=7;i>=0;i--){const q=pnPlacarAde(pnAdesao(c,tRef-i*7*PN_DAY,28));if(q)serieA.push(q.v);}
   const serieT=[],serieN=[];for(let i=7;i>=0;i--){const tt=tRef-i*7*PN_DAY;if(t&&FICHAS){const p=pnTreino(t,c,FICHAS,tt).placar;if(p)serieT.push(p.v);}const q=pnPlacarSono(pnSono(c,tt));if(q)serieN.push(q.v);}
-  const insAll=pnInsights(c,t,tRef,FICHAS),ins=visiveis(insAll,Date.now()),dec=ins.filter(i=>i.tema);
+  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque),ins=visiveis(insAll,Date.now()),dec=ins.filter(i=>i.tema);
   const de=pnNoon(r.de)-PN_DAY/2,ate=tRef;
   const mud=[];
   pnMudancas(c&&c.changes).filter(x=>x.date.slice(0,10)>=r.de&&x.date.slice(0,10)<=r.ate).forEach(x=>mud.push({n:"#"+x.n,t:esc(x.what||x.kind||"Mudança"),s:pnFmtDate(x.date.slice(0,10))+(x.why?" · "+esc(x.why):"")}));
@@ -3771,7 +3900,7 @@ function viewComp(){
   const r=range(),c=ctlData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
   const cp=pnComp(c,tRef),p=cp.peso,q=cp.qual&&!cp.qual.so1?cp.qual:null,pr=cp.prot,pl=cp.placar;
-  const insAll=pnInsights(c,trkData(),tRef,FICHAS).filter(i=>i.dom==="comp");
+  const insAll=pnInsights(c,trkData(),tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="comp");
   const last=cp.qual?cp.qual.ultima:null,ph=c.settings&&c.settings.currentPhase;
   // medidor do ritmo: escala de −1,5 a +1,0 %/sem
   const sc=[-1.5,1.0],pos=v=>Math.max(0,Math.min(100,(v-sc[0])/(sc[1]-sc[0])*100));
@@ -3830,7 +3959,7 @@ function viewSeg(){
   const r=range(),c=ctlData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
   const sg=pnSeg(c,tRef),pl=sg.placar,p=sg.pa,h=sg.hct,f=sg.fc;
-  const insAll=pnInsights(c,trkData(),tRef,FICHAS).filter(i=>i.dom==="seg"),temas=visiveis(insAll,Date.now()).filter(i=>i.tema);
+  const insAll=pnInsights(c,trkData(),tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="seg"),temas=visiveis(insAll,Date.now()).filter(i=>i.tema);
   const venc=sg.marc.filter(m=>m.dd!=null&&m.dd<0).length;
   const kpi=(k,v,u,d)=>`<div class="kpi"><div class="k">${k}</div><div class="v">${v}${v!=="—"&&u?`<small>${u}</small>`:""}</div><div class="d">${d||""}</div></div>`;
   if(!selMk||!sg.marc.find(m=>m.k===selMk)){const w=sg.marc.find(m=>m.st==="hi"||m.st==="lo")||sg.marc.find(m=>m.k==="hct")||sg.marc[0];selMk=w?w.k:null;}
@@ -3962,7 +4091,7 @@ function viewTre(){
   const r=range(),t=trkData(),c=ctlData(),tRef=tRefOf(r);
   if(!t||!FICHAS)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Tracker neste e-mail.</div></div>`}</div>`;
   const tr=pnTreino(t,c,FICHAS,tRef),pl=tr.placar,cp=pnComp(c,tRef);
-  const insAll=pnInsights(c,t,tRef,FICHAS).filter(i=>i.dom==="tre");
+  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="tre");
   const d=tr.anc.filter(a=>a.dPct!=null),md=d.length?d.reduce((s,a)=>s+a.dPct,0)/d.length:null,at=tr.gat.filter(g=>g.ativo).length;
   const vol=tr.vol.lista.slice().sort((a,b)=>(b.principal-a.principal)||b.v-a.v),vmax=Math.max(22,...vol.map(x=>x.v));
   return `<div class="g12">${semDados()}
@@ -4016,7 +4145,7 @@ function viewSon(){
   const r=range(),c=ctlData(),t=trkData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
   const sn=pnSono(c,tRef),pl=pnPlacarSono(sn),sd=pnSonoDesempenho(c,t,tRef),h=sn.hoje;
-  const insAll=pnInsights(c,t,tRef,FICHAS).filter(i=>i.dom==="son");
+  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="son");
   const comp=h?h.p.comp:{},cmp=(nome,x,txt)=>x?`<div class="rw"><span>${nome}<small>${esc(txt)}</small></span><span class="num">${Math.round(x.v)}</span></div>`:"";
   // heatmap: um ano por linha, uma célula por semana (média de horas)
   const anos={};sn.semanas.forEach(w=>{const iw=pnIsoWeek(w.de),y=iw.ano,wk=iw.semana;(anos[y]=anos[y]||{})[wk]=w;});
@@ -4078,7 +4207,7 @@ function viewAde(){
   const r=range(),c=ctlData(),t=trkData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
   const ad=pnAdesao(c,tRef),pl=pnPlacarAde(ad),T=ad.tr,sems=pnSemanasCusto(c,t,tRef,ad);
-  const insAll=pnInsights(c,t,tRef,FICHAS).filter(i=>i.dom==="ade");
+  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="ade");
   const pc=x=>x.pct==null?"—":x.pct+"%";
   const dias=ad.dias.slice(-91),MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
   const cab=dias.map((d,i)=>{const dd=new Date(pnNoon(d.k));return dd.getDate()===1||i===0?`<span class="cm" style="grid-column:${i+1}">${MES[dd.getMonth()]}</span>`:"";}).join("");
@@ -4112,6 +4241,198 @@ function viewAde(){
 }
 function drawAde(){const w=document.querySelector(".cal-wrap");if(w&&w.scrollWidth>w.clientWidth)w.scrollLeft=w.scrollWidth;}
 
+// ---------------- tela Estoque e custo (F6) ----------------
+let estEdit=null,estCompra=null;
+const pnUid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function drogasCtl(){const c=ctlData()||{},o=[];
+  (c.drugs||[]).forEach(d=>d&&d.name&&o.push(["eaa",d.name,d.anc?"ancilar ou oral":"EAA"]));(c.glp1Drugs||[]).forEach(d=>d&&d.name&&o.push(["glp1",d.name,"GLP-1"]));return o;}
+function estForm(it){
+  const ds=drogasCtl(),v=it||{},sel=v.kind&&v.droga?v.kind+"|"+v.droga:"";
+  if(sel&&!ds.some(d=>d[0]+"|"+d[1]===sel))ds.push([v.kind,v.droga,"fora do cadastro"]);
+  return `<div class="card c12 estf"><h2>${it?"Editar "+esc(it.droga):"Novo item de estoque"}</h2><div class="cs">A droga tem que ter o mesmo nome do cadastro do Control: é por ele que o Painel acha as doses registradas.</div>
+    <div class="fgrid">
+      <div class="field"><label for="eDroga">Droga</label><select id="eDroga">${ds.length?"":'<option value="">sem drogas no Control</option>'}${ds.map(d=>`<option value="${esc(d[0]+"|"+d[1])}"${d[0]+"|"+d[1]===sel?" selected":""}>${esc(d[1])} · ${esc(d[2])}</option>`).join("")}</select></div>
+      <div class="field"><label for="eForma">Apresentação</label><select id="eForma">${PN_FORMAS.map(([k,n])=>`<option value="${k}"${(v.forma||"frasco")===k?" selected":""}>${n}</option>`).join("")}</select></div>
+      <div class="field"><label for="eMg">mg por unidade</label><input id="eMg" type="text" inputmode="decimal" class="num" value="${v.mgUn!=null?esc(String(v.mgUn).replace(".",",")):""}" placeholder="ex.: 2500"></div>
+      <div class="field"><label for="eConc">ou mg/mL × mL</label><div class="pair"><input id="eConc" type="text" inputmode="decimal" class="num" placeholder="mg/mL"><input id="eVol" type="text" inputmode="decimal" class="num" placeholder="mL"></div></div>
+    </div>
+    <div class="row"><button type="button" class="btn pri" data-act="est-salvar">Salvar</button><button type="button" class="btn" data-act="est-cancel">Cancelar</button>${it?`<button type="button" class="btn" data-act="est-apagar" data-id="${esc(it.id)}">Apagar item</button>`:""}</div></div>`;
+}
+function compraForm(it){
+  return `<div class="cform"><div class="fgrid">
+    <div class="field"><label for="cData">Data da compra</label><input id="cData" type="date" value="${pnKey(Date.now())}"></div>
+    <div class="field"><label for="cQtd">Quantidade (${esc(it.forma||"unidade")}s)</label><input id="cQtd" type="text" inputmode="numeric" class="num" placeholder="1"></div>
+    <div class="field"><label for="cPreco">Preço total (R$)</label><input id="cPreco" type="text" inputmode="decimal" class="num" placeholder="0,00"></div></div>
+    <div class="row"><button type="button" class="btn pri" data-act="est-compra-salvar" data-id="${esc(it.id)}">Salvar compra</button><button type="button" class="btn" data-act="est-compra-cancel">Cancelar</button></div>
+    <div class="cs" style="margin-top:8px">Estoque que você já tinha antes de começar: cadastre como uma compra com preço 0 (o custo por mg usa só as compras com preço).</div></div>`;
+}
+function viewEst(){
+  const r=range(),c=ctlData(),tRef=tRefOf(r);
+  if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
+  const st=pnEstoque(c,PDOC.estoque,tRef),cd=pnCustoDoses(c,PDOC.estoque,tRef),insAll=pnInsights(c,trkData(),tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="ext");
+  const prox=st.itens.find(i=>i.dias!=null&&i.restante>=0),custoSem=st.itens.reduce((s,i)=>s+(i.custoSem||0),0),ano=pnKey(tRef).slice(0,4);
+  const gastoAno=st.itens.reduce((s,i)=>s+i.compras.filter(cp=>cp.data.slice(0,4)===ano).reduce((a,cp)=>a+(cp.preco||0),0),0);
+  const linhas=st.itens.map(i=>`<tr><td><b>${esc(i.droga)}</b><small>${esc((PN_FORMAS.find(f=>f[0]===i.forma)||[,""])[1])} de ${i.mgUn!=null?pnF(i.mgUn,i.mgUn%1?1:0)+" mg":"—"} · ${i.compras.length} ${i.compras.length===1?"compra":"compras"}</small></td>
+      <td class="n">${i.restante==null?"—":`<span class="${i.restante<0?"dn":""}">${pnF(i.restante,0)} mg</span><small>${i.unidades!=null&&i.restante>=0?"~"+pnF(i.unidades,1)+" un.":""}</small>`}</td>
+      <td class="n hide-m">${i.ritmo?pnF(i.ritmo*7,0)+" mg/sem":"—"}<small>${esc(i.base)}</small></td>
+      <td class="n">${i.dias==null?"—":i.restante<0?'<span class="dn">passou</span>':`<span class="${i.dias<=st.prazo?"dn":""}">${Math.round(i.dias)} d</span><small>${pnFmtDate(pnKey(i.fim))}</small>`}</td>
+      <td class="n hide-m">${i.custoSem!=null?pnBRL(i.custoSem):"—"}</td>
+</tr>
+      <tr class="sub"><td colspan="5">${i.compras.map(cp=>`<span class="chipc">${pnFmtDate(cp.data)} · ${pnF(cp.qtd,cp.qtd%1?1:0)} un. · ${cp.preco>0?pnBRL(cp.preco):"sem preço"}<button type="button" class="x" data-act="est-compra-del" data-id="${esc(i.id)}" data-cid="${esc(cp.id||"")}" aria-label="Apagar compra de ${pnFmtDate(cp.data)}">×</button></span>`).join("")}
+        <span class="eact"><button type="button" class="btn sm" data-act="est-compra" data-id="${esc(i.id)}">+ compra</button><button type="button" class="btn sm" data-act="est-edit" data-id="${esc(i.id)}">Editar</button></span></td></tr>
+      ${estCompra===i.id?`<tr><td colspan="5">${compraForm(i)}</td></tr>`:""}`).join("");
+  return `<div class="g12">${semDados()}
+    <div class="card c12 kpis">
+      ${kpiH("Itens",String(st.itens.length),"",st.itens.length?"prazo de compra "+st.prazo+" d":"nenhum cadastrado")}
+      ${kpiH("Acaba primeiro",prox?esc(prox.droga):"—","",prox?`<span class="${prox.dias<=st.prazo?"dn":""}">em ~${Math.round(prox.dias)} dias</span> · ${pnFmtDate(pnKey(prox.fim))}`:"")}
+      ${kpiH("Custo por semana",custoSem?pnBRL(custoSem):"—","",custoSem?"no ritmo atual":"cadastre compras com preço")}
+      ${kpiH("Doses de 28 dias",cd.d28?pnBRL(cd.d28):"—","",cd.semPreco.length?"sem preço: "+esc(cd.semPreco.join(", ")):"mg registrados × preço por mg")}
+      ${kpiH("Compras em "+ano,gastoAno?pnBRL(gastoAno):"—","","soma das compras do ano")}
+    </div>
+    ${estEdit?estForm(estEdit==="novo"?null:(PDOC.estoque.itens[estEdit]||null)):""}
+    <div class="card c12"><div class="ch"><h2>Estoque</h2><span class="sp"></span>${estEdit?"":`<button type="button" class="btn pri" data-act="est-novo">+ Item</button>`}</div>
+      <div class="cs">Restante = comprado − mg das doses registradas no Control desde a 1ª compra. Ritmo pelas doses dos últimos 28 dias (ou pela dose e cadência do cadastro). Guardado só na tabela do Painel; vale no PC e no celular.</div>
+      ${st.itens.length?`<div style="overflow-x:auto"><table class="etab"><thead><tr><th>Item</th><th class="n">Restante</th><th class="n hide-m">Ritmo</th><th class="n">Acaba em</th><th class="n hide-m">Custo/sem</th></tr></thead><tbody>${linhas}</tbody></table></div>`
+        :`<div class="empty">Nenhum item. Toque em "+ Item" e escolha uma droga do cadastro do Control.</div>`}
+      <div class="row" style="align-items:flex-end"><div class="field" style="margin:0"><label for="ePrazo">Prazo de compra (dias)</label><input id="ePrazo" type="text" inputmode="numeric" class="num" value="${st.prazo}" style="width:120px"></div><button type="button" class="btn" data-act="est-prazo">Salvar prazo</button></div></div>
+    <div class="card c6"><h2>Custo por fase</h2><div class="cs">mg registrados em cada fase × preço por mg das compras</div>
+      ${cd.fases.length?`<table><thead><tr><th>Fase</th><th class="hide-m">Período</th><th class="n">Total</th><th class="n">Por semana</th></tr></thead><tbody>${cd.fases.map(f=>`<tr><td>${esc(f.nome)}</td><td class="hide-m muted">${pnFmtDate(pnKey(f.de))} a ${pnFmtDate(pnKey(f.ate))}</td><td class="n">${pnBRL(f.total)}</td><td class="n">${pnBRL(f.porSem)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Precisa de itens com preço e de doses com fase no Control.</div>`}</div>
+    <div class="card c6"><h2>Custo por semana</h2><div class="cs">Últimas 16 semanas, pelas doses registradas</div>
+      ${cd.semanas.some(w=>w.total>0)?`<div class="chartbox" style="height:200px"><canvas id="chEst" role="img" aria-label="Custo por semana"></canvas></div>`:`<div class="empty">Sem doses com preço nas últimas 16 semanas.</div>`}</div>
+    <div class="card c12"><h2>O que os dados dizem sobre o estoque</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
+  </div>`;
+}
+function drawEst(){
+  const c=ctlData();if(!c)return;const cd=pnCustoDoses(c,PDOC.estoque,tRefOf(range())),w=cd.semanas;
+  if(!w.some(x=>x.total>0))return;
+  mkChart("chEst",{type:"bar",data:{labels:w.map(x=>pnFmtDay(x.de)),datasets:[{label:"Custo",data:w.map(x=>x.total),backgroundColor:"rgba(173,139,0,.75)",borderRadius:4,borderSkipped:"bottom"}]},
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false},ticks:{color:COR.tick,maxTicksLimit:8,maxRotation:0,font:{family:"'IBM Plex Mono',monospace"}}},y:yNum(0,{beginAtZero:true,ticks:{color:COR.tick,maxTicksLimit:5,font:{family:"'IBM Plex Mono',monospace"},callback:v=>"R$ "+pnF(v,0)}})},
+      plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{title:it=>it.length?"semana de "+pnFmtDate(w[it[0].dataIndex].de):"",label:it=>" "+pnBRL(it.parsed.y)}}}}});
+}
+// grava um item (ou lápide) no documento e sincroniza
+function estGrava(it){const d=pnDocNorm(PDOC);d.estoque.itens[it.id]={...it,em:Date.now()};d._syncTs=Date.now();docSave(d);}
+async function estAcao(act,el){
+  const now=Date.now();
+  if(act==="est-novo"){estEdit="novo";estCompra=null;render();return;}
+  if(act==="est-edit"){estEdit=el.dataset.id;estCompra=null;render();return;}
+  if(act==="est-cancel"){estEdit=null;render();return;}
+  if(act==="est-compra"){estCompra=el.dataset.id;estEdit=null;render();const q=document.getElementById("cQtd");if(q)q.focus();return;}
+  if(act==="est-compra-cancel"){estCompra=null;render();return;}
+  if(act==="est-salvar"){
+    const [kind,...rest]=($("#eDroga").value||"").split("|"),droga=rest.join("|");if(!droga)return toast("Escolha a droga");
+    let mg=pnNum($("#eMg").value);const cc=pnNum($("#eConc").value),vv=pnNum($("#eVol").value);if(cc>0&&vv>0)mg=cc*vv;
+    if(!(mg>0))return toast("Informe os mg por unidade (ou mg/mL e mL)");
+    const old=estEdit&&estEdit!=="novo"?PDOC.estoque.itens[estEdit]:null;
+    if(!old&&Object.values(PDOC.estoque.itens).some(x=>x&&!x.off&&x.droga===droga&&x.kind===kind))return toast(droga+" já tem item: use Editar");
+    estGrava({...(old||{id:pnUid(),compras:[]}),droga,kind,forma:$("#eForma").value,mgUn:Math.round(mg*1000)/1000});
+    estEdit=null;render();toast(old?"Item atualizado":"Item criado — agora cadastre as compras");return;}
+  if(act==="est-apagar"){const it=PDOC.estoque.itens[el.dataset.id];if(!it)return;
+    estGrava({id:it.id,off:true});estEdit=null;render();toast("Item apagado",()=>{estGrava(it);render();});return;}
+  if(act==="est-compra-salvar"){const it=PDOC.estoque.itens[el.dataset.id];if(!it)return;
+    const data=$("#cData").value,qtd=pnNum($("#cQtd").value),preco=pnNum($("#cPreco").value)||0;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(data||""))return toast("Confira a data");if(!(qtd>0))return toast("Informe a quantidade");if(preco<0)return toast("Confira o preço");
+    if(data>pnKey(now))return toast("A data não pode ser no futuro");
+    estGrava({...it,compras:(it.compras||[]).concat([{id:pnUid(),data,qtd,preco}])});estCompra=null;render();toast("Compra salva");return;}
+  if(act==="est-compra-del"){const it=PDOC.estoque.itens[el.dataset.id];if(!it)return;const cid=el.dataset.cid,antes=it;
+    estGrava({...it,compras:(it.compras||[]).filter(cp=>cp.id!==cid)});render();toast("Compra apagada",()=>{estGrava(antes);render();});return;}
+  if(act==="est-prazo"){const v=pnNum($("#ePrazo").value);if(!(v>=1&&v<=120))return toast("Prazo entre 1 e 120 dias");
+    const d=pnDocNorm(PDOC);d.estoque.prazo={v:Math.round(v),em:now};d._syncTs=now;docSave(d);render();toast("Prazo salvo");return;}
+}
+
+// ---------------- tela Simulador (F7) ----------------
+let simCur=null;
+const SIM_COR=[COR.s1,COR.s2,COR.s3,COR.s4];
+const simSalvos=()=>Object.values(PDOC.cenarios||{}).filter(c=>c&&!c.off).sort((a,b)=>(a.criado||a.em||0)-(b.criado||b.em||0));
+function simBase(){const c=ctlData(),tRef=tRefOf(range());return c?pnSimBase(pnComp(c,tRef),tRef):null;}
+function simLinha(nome,c,b,i){
+  const s=pnSimular(b.p0,c);if(!s)return "";const ch=s.chegada;
+  return `<tr><td><span class="dotc" style="background:${SIM_COR[i%4]}"></span>${esc(nome)}</td><td class="n">${pnF(c.ritmo,2,true)}<small>${pnF(s.kgSem,2,true)} kg/sem</small></td>
+    <td class="n hide-m">${s.deficit!=null?"~"+pnF(Math.abs(s.deficit),0):"—"}<small>${s.deficit>0?"déficit kcal/dia":s.deficit<0?"superávit kcal/dia":""}</small></td>
+    <td class="n">${c.meta!=null?pnF(c.meta,1)+" kg":"—"}</td>
+    <td class="n">${ch?pnFmtDate(pnKey(ch.t))+`<small>${Math.round(ch.sem)} sem${ch.tLo?" · "+pnFmtDay(pnKey(ch.tLo))+" a "+(ch.tHi?pnFmtDate(pnKey(ch.tHi)):"aberto"):""}</small>`:`<span class="muted">${c.meta==null?"sem meta":"não chega"}</span>`}</td>
+    <td class="n">${s.naMeta?pnF(s.naMeta.bf,1)+"%":"—"}<small>${s.naMeta?"magra "+pnF(s.naMeta.dMagra,1,true)+" kg":""}</small></td></tr>`;
+}
+function simTabela(b){
+  const sv=simSalvos();
+  return `<table class="stab"><thead><tr><th>Cenário</th><th class="n">Ritmo %/sem</th><th class="n hide-m">Energia</th><th class="n">Meta</th><th class="n">Chegada</th><th class="n">%GC na meta</th></tr></thead><tbody>
+    ${simLinha("Em edição",simCur,b,0)}${sv.map((c,i)=>simLinha(c.nome||"Cenário "+(i+1),c,b,i+1)).join("")}</tbody></table>`;
+}
+function viewSim(){
+  const c=ctlData();
+  if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
+  const b=simBase();
+  if(!b)return `<div class="g12"><div class="card c12"><div class="empty">O simulador parte do peso de tendência: precisa de pesagens no Control.</div></div></div>`;
+  if(!simCur)simCur={...b.atual,nome:""};
+  const sv=simSalvos(),cheio=sv.length>=PN_SIM.cenariosMax,s=simCur;
+  return `<div class="g12">${semDados()}
+    <div class="card c4 simc"><h2>Cenário</h2><div class="cs">Parte de ${pnF(b.p0.peso,1)} kg (tendência)${b.p0.bf!=null?" e "+pnF(b.p0.bf,1)+"% GC ("+pnFmtDate(b.p0.bfData)+")":""}. Projeção, não prescrição.</div>
+      <div class="sl"><label for="simR">Ritmo <b id="simRv">${pnF(s.ritmo,2,true)} %/sem</b></label><input id="simR" type="range" min="-1.5" max="0.75" step="0.05" value="${s.ritmo}"><div class="k" id="simRk"></div></div>
+      <div class="field"><label for="simK">ou déficit (kcal/dia)</label><input id="simK" type="text" inputmode="numeric" class="num" placeholder="ex.: 500"></div>
+      <div class="field"><label for="simM">Meta de peso (kg)</label><input id="simM" type="text" inputmode="decimal" class="num" value="${s.meta!=null?String(s.meta).replace(".",","):""}" placeholder="${b.atual.meta!=null?"Control: "+pnF(b.atual.meta,1):"sem meta no Control"}"></div>
+      <div class="sl"><label for="simF">Gordura na perda <b id="simFv">${Math.round(s.frac*100)}%</b></label><input id="simF" type="range" min="0.4" max="1" step="0.05" value="${s.frac}"><div class="k">${b.fracMedida?"medido entre as bioimpedâncias: "+Math.round(b.atual.frac*100)+"%":"sem duas bioimpedâncias: padrão 75%"}</div></div>
+      <div class="row"><button type="button" class="btn" data-act="sim-atual">Voltar ao atual</button></div>
+      <div class="field" style="margin-top:14px"><label for="simN">Nome para salvar</label><input id="simN" type="text" value="${esc(s.nome||"")}" placeholder="ex.: déficit 500" maxlength="40"></div>
+      <button type="button" class="btn pri" data-act="sim-salvar"${cheio?" disabled":""}>${cheio?"Já há 3 cenários salvos":"Salvar cenário"}</button>
+      ${sv.length?`<div class="rows" style="margin-top:12px">${sv.map((x,i)=>`<div class="rw"><span><span class="dotc" style="background:${SIM_COR[(i+1)%4]}"></span>${esc(x.nome||"Cenário "+(i+1))}<small>${pnF(x.ritmo,2,true)} %/sem · meta ${x.meta!=null?pnF(x.meta,1):"—"}</small></span>
+        <span class="eact"><button type="button" class="btn sm" data-act="sim-usar" data-id="${esc(x.id)}">Usar</button><button type="button" class="btn sm" data-act="sim-apagar" data-id="${esc(x.id)}">Apagar</button></span></div>`).join("")}</div>`:""}
+    </div>
+    <div class="card c8"><h2>Peso projetado</h2><div class="cs">Últimas 12 semanas de tendência e cada cenário a partir de agora. A faixa (do cenário em edição) abre com o horizonte: ±${pnF(s.largura,2)} %/sem${b.temRitmo&&s.largura===b.atual.largura?", pelo IC do ritmo atual":""}.</div>
+      <div class="legend"><span><i style="background:var(--s1)"></i>Tendência</span><span><i class="dash" style="color:var(--s1)"></i>Em edição</span><span><i class="band" style="background:var(--s1)"></i>Faixa</span>${sv.map((x,i)=>`<span><i class="dash" style="color:${SIM_COR[(i+1)%4]}"></i>${esc(x.nome||"Cenário "+(i+1))}</span>`).join("")}${s.meta!=null?`<span><i style="background:var(--muted)"></i>Meta</span>`:""}</div>
+      <div class="chartbox" style="height:300px"><canvas id="chSim" role="img" aria-label="Peso projetado por cenário"></canvas></div></div>
+    <div class="card c12"><h2>Comparação</h2><div class="cs">Chegada = semanas até a meta no ritmo constante (entre parênteses, as pontas da faixa). %GC na meta pela fração de gordura na perda. Energia ≈ 7.700 kcal por kg.</div>
+      <div style="overflow-x:auto" id="simTab">${simTabela(b)}</div></div>
+    <div class="card c12"><h2>Limites do simulador</h2><ul class="plain">
+      <li>Ritmo constante: na prática a perda desacelera com o peso menor e a adaptação. Trate datas longas como ordem de grandeza.</li>
+      <li>A fração de gordura não tem modelo de proteína ou treino: é um parâmetro. O que se mediu entre as bioimpedâncias é o melhor guia.</li>
+      <li>Metas de verdade ficam no Control; aqui um cenário só guarda os parâmetros (tabela do Painel, vale no PC e no celular).</li></ul></div>
+  </div>`;
+}
+function simAtualiza(){
+  const b=simBase();if(!b||!simCur)return;
+  const s=pnSimular(b.p0,simCur);
+  const rv=document.getElementById("simRv");if(rv)rv.textContent=pnF(simCur.ritmo,2,true)+" %/sem";
+  const rk=document.getElementById("simRk");if(rk&&s)rk.textContent=pnF(s.kgSem,2,true)+" kg/sem · ~"+pnF(Math.abs(s.deficit||0),0)+" kcal/dia de "+((s.deficit||0)>=0?"déficit":"superávit");
+  const fv=document.getElementById("simFv");if(fv)fv.textContent=Math.round(simCur.frac*100)+"%";
+  const tb=document.getElementById("simTab");if(tb)tb.innerHTML=simTabela(b);
+  drawSim();
+}
+function drawSim(){
+  const b=simBase();if(!b||!simCur)return;
+  const tRef=tRefOf(range()),cp=pnComp(ctlData(),tRef),de=tRef-84*PN_DAY;
+  const lista=[["Em edição",simCur]].concat(simSalvos().map((c,i)=>[c.nome||"Cenário "+(i+1),c]));
+  const sims=lista.map(([n,c])=>[n,pnSimular(b.p0,c)]).filter(x=>x[1]);
+  const fim=Math.max(tRef+8*7*PN_DAY,...sims.map(([,s])=>s.chegada?s.chegada.t+4*7*PN_DAY:s.pts[s.pts.length-1].t));
+  const corte=p=>p.t<=fim;
+  const ds=[{label:"Tendência",data:cp.peso.trend.filter(p=>p.t>=de).map(p=>({x:p.t,y:p.v})),borderColor:COR.s1,borderWidth:2.5,pointRadius:0,pointHoverRadius:3,tension:.25,order:1}];
+  const s0=sims[0][1];
+  ds.push({label:"Faixa alta",data:s0.pts.filter(corte).map(p=>({x:p.t,y:p.hi})),borderWidth:0,pointRadius:0,pointHoverRadius:0,order:6},
+    {label:"Faixa baixa",data:s0.pts.filter(corte).map(p=>({x:p.t,y:p.lo})),borderWidth:0,pointRadius:0,pointHoverRadius:0,fill:"-1",backgroundColor:"rgba(79,141,239,.13)",order:6});
+  sims.forEach(([n,s],i)=>ds.push({label:n,data:s.pts.filter(corte).map(p=>({x:p.t,y:p.v,bf:p.bf})),borderColor:SIM_COR[i%4],borderDash:[6,4],borderWidth:2,pointRadius:0,pointHoverRadius:4,order:2}));
+  if(simCur.meta!=null)ds.push({label:"Meta",data:[{x:de,y:simCur.meta},{x:fim,y:simCur.meta}],borderColor:COR.muted,borderWidth:1.2,pointRadius:0,pointHoverRadius:0,order:5});
+  mkChart("chSim",{type:"line",data:{datasets:ds},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:"nearest",axis:"x",intersect:false},
+    scales:{x:xTempo(de,fim),y:yNum(0,{grace:"4%"})},
+    plugins:{legend:{display:false},tooltip:{...tipBase,filter:it=>!it.dataset.label.startsWith("Faixa")&&it.dataset.label!=="Meta",
+      callbacks:{title:it=>it.length?pnFmtDate(pnKey(it[0].parsed.x)):"",label:it=>" "+it.dataset.label+"  "+pnF(it.parsed.y,1)+" kg"+(it.raw&&it.raw.bf!=null?" · "+pnF(it.raw.bf,1)+"% GC":"")}}}}});
+}
+function simAcao(act,el){
+  const now=Date.now();
+  if(act==="sim-atual"){const b=simBase();if(b)simCur={...b.atual,nome:""};render();return;}
+  if(act==="sim-usar"){const c=PDOC.cenarios[el.dataset.id];if(c){simCur={nome:c.nome,ritmo:c.ritmo,meta:c.meta,frac:c.frac,largura:c.largura};render();}return;}
+  if(act==="sim-salvar"){if(simSalvos().length>=PN_SIM.cenariosMax)return toast("Já há 3 cenários: apague um antes");
+    const nome=($("#simN").value||"").trim()||"Cenário "+(simSalvos().length+1),id=pnUid(),d=pnDocNorm(PDOC);
+    d.cenarios[id]={id,nome,ritmo:simCur.ritmo,meta:simCur.meta,frac:simCur.frac,largura:simCur.largura,criado:now,em:now};d._syncTs=now;docSave(d);simCur.nome="";render();toast("Cenário salvo");return;}
+  if(act==="sim-apagar"){const c=PDOC.cenarios[el.dataset.id];if(!c)return;const d=pnDocNorm(PDOC);d.cenarios[c.id]={id:c.id,off:true,em:now};d._syncTs=now;docSave(d);render();
+    toast("Cenário apagado",()=>{const e=pnDocNorm(PDOC);e.cenarios[c.id]={...c,em:Date.now()};e._syncTs=Date.now();docSave(e);render();});return;}
+}
+document.addEventListener("input",e=>{
+  if(!simCur)return;const id=e.target.id,b=simBase();if(!b)return;
+  if(id==="simR"){simCur.ritmo=+e.target.value;const k=document.getElementById("simK");if(k)k.value="";simAtualiza();}
+  else if(id==="simF"){simCur.frac=+e.target.value;simAtualiza();}
+  else if(id==="simK"){const v=pnNum(e.target.value);if(v!=null){simCur.ritmo=Math.round(pnDeficitRitmo(v,b.p0.peso)*100)/100;const r=document.getElementById("simR");if(r)r.value=simCur.ritmo;simAtualiza();}}
+  else if(id==="simM"){const v=pnNum(e.target.value);simCur.meta=v>20&&v<300?v:null;simAtualiza();}
+  else if(id==="simN"){simCur.nome=e.target.value;}
+});
+
 function viewAju(){
   const now=Date.now();
   let conta;
@@ -4132,15 +4453,15 @@ function viewAju(){
     <div class="card c12"><h2>O que o Painel faz com os dados</h2>
       <ul class="plain"><li>Só lê as tabelas do Control e do Tracker. Nada que você faz aqui muda os apps.</li>
       <li>O retrato fica no IndexedDB deste navegador; "Apagar" tira só ele.</li>
-      <li>A única tabela em que o Painel grava é a dele (<code>painel_data</code>): só os insights dispensados, por enquanto.</li>
+      <li>A única tabela em que o Painel grava é a dele (<code>painel_data</code>): os insights dispensados, o estoque (itens, compras, preços) e o prazo de compra.</li>
       <li>A chave da IA (fase F8) vai ficar só neste navegador e nunca sincroniza.</li></ul></div>
   </div>`;
 }
 const INS_NOME={I0:"Poucas pesagens",I1:"Ritmo do peso",I2:"Qualidade da perda",I2b:"Bioimpedância antiga",I3:"Proteína",I4:"Resposta ao GLP-1",I20:"Projeção da meta",
   I10:"Força dos âncoras",I11:"Volume por músculo",I12:"Carga e deload",I13:"Prontidão",I14:"Sono × desempenho",I15:"SpO2 no sono",I16s:"Sono curto",
-  I16:"Adesão da semana",I16d:"Doses abaixo da cadência",I17:"Custo da falha",
+  I18:"Estoque",I16:"Adesão da semana",I16d:"Doses abaixo da cadência",I17:"Custo da falha",
   I5:"Hematócrito",I6:"Pressão arterial",I7:"Fora da meta ou faixa",I7b:"Marcador indo para a borda",I8:"Retestes",I9:"FC no sono"};
-const insNome=id=>{const [a,k]=String(id).split(":");const m=k&&CTL.LAB_CAT.find(x=>x[0]===k);return (INS_NOME[a]||a)+(k?": "+(m?m[1]:k):"");};
+const insNome=id=>{const [a,k]=String(id).split(":");if(a==="I18"){const it=PDOC.estoque.itens[k];return "Estoque: "+(it&&it.droga||k);}const m=k&&CTL.LAB_CAT.find(x=>x[0]===k);return (INS_NOME[a]||a)+(k?": "+(m?m[1]:k):"");};
 function dispList(){
   const now=Date.now(),l=Object.entries(PDOC.dispensados).filter(([,d])=>!d.off&&now-d.em<=PN_DISP_DIAS*PN_DAY).sort((a,b)=>b[1].em-a[1].em);
   if(!l.length)return `<div class="empty" style="padding:12px 0">Nenhum insight dispensado.</div>`;
@@ -4149,7 +4470,7 @@ function dispList(){
 const CTL_VER=(document.getElementById("calc-control").textContent.match(/Control v([\d.]+)/)||[])[1]||"?";
 const TRK_VER=(document.getElementById("calc-tracker").textContent.match(/Tracker v([\d.]+)/)||[])[1]||"?";
 // telas com conteúdo próprio (as outras mostram a fase do roadmap e os dados que vão usar)
-const VIEW_FN={semana:[viewSemana,drawSemana],comp:[viewComp,drawComp],seg:[viewSeg,drawSeg],lin:[viewLin,drawLin],tre:[viewTre,drawTre],son:[viewSon,drawSon],ade:[viewAde,drawAde],aju:[viewAju,null]};
+const VIEW_FN={semana:[viewSemana,drawSemana],comp:[viewComp,drawComp],seg:[viewSeg,drawSeg],lin:[viewLin,drawLin],tre:[viewTre,drawTre],son:[viewSon,drawSon],ade:[viewAde,drawAde],est:[viewEst,drawEst],sim:[viewSim,drawSim],aju:[viewAju,null]};
 function render(){
   renderSide();renderHead();killCharts();
   const v=viewOf(cur),fn=VIEW_FN[v.id];
@@ -4168,12 +4489,14 @@ document.addEventListener("click",async e=>{
   const mr=e.target.closest("[data-mk]");if(mr){selMk=mr.dataset.mk;render();return;}
   const cg=e.target.closest("[data-chg]");if(cg){selChg=cg.dataset.chg;render();return;}
   const di=e.target.closest("[data-dis]");if(di){
-    const r=range(),all=pnInsights(ctlData(),trkData(),tRefOf(r),FICHAS),ins=all.find(i=>i.id===di.dataset.dis);if(!ins)return;
+    const r=range(),all=pnInsights(ctlData(),trkData(),tRefOf(r),FICHAS,PDOC.estoque),ins=all.find(i=>i.id===di.dataset.dis);if(!ins)return;
     docSave(pnDispensar(PDOC,ins,Date.now()));render();
     toast("Insight dispensado — volta se piorar",()=>{docSave(pnReativar(PDOC,ins.id,Date.now()));render();});return;}
   const re=e.target.closest("[data-reat]");if(re){docSave(pnReativar(PDOC,re.dataset.reat,Date.now()));render();toast("O insight volta a aparecer");return;}
   const a=e.target.closest("[data-act]");if(!a)return;
   const act=a.dataset.act;
+  if(act.startsWith("est-")){estAcao(act,a);return;}
+  if(act.startsWith("sim-")){simAcao(act,a);return;}
   if(act==="link"){
     const em=($("#sbEmail").value||"").trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return toast("Confira o e-mail");
     const c=sbClient();if(!c)return;a.disabled=true;
