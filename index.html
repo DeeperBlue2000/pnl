@@ -74,6 +74,7 @@ main{padding:22px 26px 40px;max-width:1500px}
 .seg button[aria-pressed=true]{background:var(--panel-3);color:var(--txt)}
 .seg button:disabled{opacity:.35;cursor:default}
 .per{display:flex;align-items:center;gap:8px}
+.per-nav{min-height:34px;padding:6px 12px}
 .per .lab{font-size:var(--fs-3);color:var(--muted);min-width:150px;text-align:center}
 .btn{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 14px;font-size:var(--fs-3);cursor:pointer;display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:44px}
 .btn:hover{border-color:#46505C}
@@ -214,6 +215,29 @@ button.tag{cursor:pointer}button.tag:hover{color:var(--act)}
 .stab td small{display:block;font-size:var(--fs-1);color:var(--faint)}
 .eact{display:inline-flex;gap:6px;margin-left:4px;vertical-align:middle}
 .cform{background:var(--panel-2);border-radius:var(--r-sm);padding:12px 14px}
+dialog#iaDlg{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;width:min(760px,94vw);max-height:90vh}
+dialog#iaDlg::backdrop{background:rgba(0,0,0,.6)}
+dialog#iaDlg h2{margin:0 0 4px;font-size:var(--fs-5)}
+dialog#iaDlg textarea{width:100%;background:var(--panel-2);color:var(--muted);border:1px solid var(--line);border-radius:var(--r-sm);font:var(--fs-2)/1.5 'IBM Plex Mono',monospace;padding:10px;resize:vertical;margin-top:10px}
+.iares{background:var(--panel-2);border-radius:var(--r-sm);padding:12px 16px;margin-top:12px;font-size:var(--fs-3)}
+.iares h3,.relp h3{font-size:var(--fs-4);margin:12px 0 4px}.iares h3:first-child{margin-top:0}.iares p{margin:4px 0}.iares .k{font-size:var(--fs-1);color:var(--faint);margin-top:10px}
+.relp h2{margin:0;font-size:var(--fs-5)}.relp section{margin-top:16px}.relp ul.plain{color:var(--txt)}.reln{font-size:var(--fs-2);color:var(--faint);margin-top:18px}
+select#relDias{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-sm);color:var(--txt);padding:8px 10px;min-height:38px;font-size:var(--fs-3)}
+@media print{
+  body{background:#fff!important;color:#000}
+  .side,.top,.tabbar,#toast,.noprint,dialog{display:none!important}
+  .shell{margin:0}main{padding:0;max-width:none}
+  .card{border:0;background:#fff;padding:0}
+  .relp,.relp *{color:#000!important}.relp th{color:#444!important}.relp td,.relp th{border-color:#ccc!important}
+  .relp section{break-inside:avoid}
+  body:not(.imprimindo) main{display:block}
+}
+.skip{position:absolute;left:8px;top:-60px;z-index:60;background:var(--act);color:var(--on-act);padding:10px 14px;border-radius:var(--r-sm);font-weight:600;text-decoration:none}
+.skip:focus{top:8px}
+main:focus{outline:none}
+.ctab{margin-top:6px;font-size:var(--fs-2)}.ctab summary{color:var(--muted);cursor:pointer;padding:6px 0;min-height:32px;display:flex;align-items:center}.ctab summary:hover{color:var(--act)}
+.ctab table{margin-top:4px}.ctab td,.ctab th{padding:5px 8px}
+@media print{.ctab{display:none}}
 .bigv{display:flex;align-items:baseline;gap:8px;margin:4px 0 10px}.bigv b{font-size:var(--fs-6);font-weight:500;letter-spacing:-1px}
 .info{background:var(--panel-2);border-radius:var(--r-sm);padding:12px 14px;font-size:var(--fs-3);color:var(--muted)}
 .info b{color:var(--txt)}
@@ -269,7 +293,14 @@ ul.plain li{margin:3px 0}
   .scores::-webkit-scrollbar{display:none}
   .scores>.card{flex:none;width:148px;grid-column:auto!important;padding:10px 12px;scroll-snap-align:start}
   .scores .spark{display:none}
-  .vb{grid-template-columns:110px 1fr 38px}.scores .score .v b{font-size:24px}
+  .vb{grid-template-columns:110px 1fr 38px}
+  /* F9.1: alvos de toque ≥ 44 px no celular */
+  .seg button,.btn,.btn.sm,.dis,.lnk,button.tag,.ctab summary,select#relDias,.lane.medida select{min-height:44px}
+  .dis,button.tag{padding:6px 12px}
+  .chipc .x{width:36px;height:36px}
+  .chgb{width:30px;height:30px;line-height:28px}
+  .subtabs button{min-height:44px}
+  .sync{min-height:44px}.scores .score .v b{font-size:24px}
   .tabbar{display:grid;position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(22,26,31,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);grid-template-columns:repeat(5,1fr);z-index:9}
   .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:var(--fs-1);color:var(--muted);background:none;border:0;cursor:pointer;min-height:48px}
   .tabbar button[aria-current=page]{color:var(--act)}
@@ -279,24 +310,27 @@ ul.plain li{margin:3px 0}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Pular para o conteúdo</a>
 <aside class="side" id="side" aria-label="Telas"></aside>
 <div class="shell">
   <header class="top">
     <div><h1 id="hTitle">Semana</h1><div class="sub" id="hSub"></div></div>
     <span class="sp hide-m"></span>
     <div class="per" id="per">
-      <button class="btn" id="perPrev" aria-label="Período anterior" style="min-height:34px;padding:6px 10px">‹</button>
+      <button class="btn per-nav" id="perPrev" aria-label="Período anterior">‹</button>
       <div class="seg" id="perKind" role="group" aria-label="Tamanho do período"></div>
-      <button class="btn" id="perNext" aria-label="Próximo período" style="min-height:34px;padding:6px 10px">›</button>
+      <button class="btn per-nav" id="perNext" aria-label="Próximo período">›</button>
     </div>
     <button class="sync" id="syncBtn" data-st="off" title="Estado dos dados"><i></i><span id="syncTxt">Carregando…</span></button>
     <nav class="subtabs" id="subtabs" aria-label="Telas do grupo"></nav>
   </header>
-  <main id="main"></main>
+  <main id="main" tabindex="-1"></main>
 </div>
 <nav class="tabbar" id="tabbar" aria-label="Grupos"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
-<div id="verFooter" hidden>Painel · v0.80</div>
+<dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
+  <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
+<div id="verFooter" hidden>Painel · v1.01</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
@@ -3049,6 +3083,8 @@ function pnFases(ctl,nowMs){
   if(out.length)out[out.length-1].ate=Math.max(out[out.length-1].ate,nowMs);
   return out;
 }
+// especialidade da consulta no Control (campo doc; = CONSULT_DOCS de lá)
+const PN_CONSULTA={endo:"Endocrinologia",cardio:"Cardiologia",andro:"Andrologia"};
 // Eventos por faixa, dentro de [de, ate] (ms): {fases, mudancas, eaa, glp1, exames, doacoes, consultas, bio, treinos}
 function pnLinha(ctl,trk,de,ate){
   const C=ctl||{},T=trk||{},inR=t=>isFinite(t)&&t>=de&&t<=ate,tk=s=>pnNoon(String(s).slice(0,10));
@@ -3059,7 +3095,7 @@ function pnLinha(ctl,trk,de,ate){
     glp1:pnDegraus(C.glp1,ate).filter(s=>s.ate>=de&&s.de<=ate),
     exames:(C.labs||[]).filter(l=>l&&l.date).map(l=>({t:tk(l.date),n:Object.keys(l).filter(k=>!["id","date","q","u","r","note","notes","phase","phaseType","src"].includes(k)&&typeof l[k]==="number").length})).filter(l=>inR(l.t)),
     doacoes:(C.donations||[]).filter(d=>d&&d.date).map(d=>({t:tk(d.date),kind:d.kind||"don"})).filter(d=>inR(d.t)),
-    consultas:(C.consults||[]).filter(c=>c&&c.date).map(c=>({t:tk(c.date),esp:c.esp||c.spec||c.kind||c.area||""})).filter(c=>inR(c.t)),
+    consultas:(C.consults||[]).filter(c=>c&&c.date).map(c=>({t:tk(c.date),esp:PN_CONSULTA[c.doc]||c.doc||""})).filter(c=>inR(c.t)),
     bio:(C.biometrics||[]).filter(b=>b&&b.date&&b.bf!=null&&!b.hist).map(b=>({t:tk(b.date),bf:+b.bf})).filter(b=>inR(b.t)),
     treinos:(T.sessoes||[]).filter(s=>s&&s.fim&&s.data).map(s=>({t:tk(s.data),ficha:s.ficha||""})).filter(s=>inR(s.t))
   };
@@ -3190,7 +3226,7 @@ function pnBaseAte(serie,k){
 function pnProntidao(daily,k){
   const d=(daily||{})[k];if(!d)return null;
   const comp={};const clamp=x=>Math.max(0,Math.min(100,x));
-  const hrvS=pnNoites(daily,"sleepHrv",pnNoon(k)),fcS=pnNoites(daily,"sleepHrMin",pnNoon(k));
+  const hrvS=pnNoites(daily,"sleepHrv",PN_FIM),fcS=pnNoites(daily,"sleepHrMin",PN_FIM);   // série inteira (memorizada); pnBaseAte só usa as noites antes de k
   if(d.sleepHrv!=null){const b=pnBaseAte(hrvS,k);if(b)comp.hrv={v:clamp(50+20*(d.sleepHrv-b.media)/b.dp),z:(d.sleepHrv-b.media)/b.dp,val:+d.sleepHrv,base:b.media};}
   if(d.sleepHrMin!=null){const b=pnBaseAte(fcS,k);if(b)comp.fc={v:clamp(50-20*(d.sleepHrMin-b.media)/b.dp),z:(d.sleepHrMin-b.media)/b.dp,val:+d.sleepHrMin,base:b.media};}
   if(d.sleepH!=null)comp.sono={v:clamp((d.sleepH-5)/3*100),val:+d.sleepH};
@@ -3490,6 +3526,117 @@ function pnSimBase(cp,nowMs){
     temRitmo:p.ratePct!=null,fracMedida:!!(q&&q.leanShare!=null)};
 }
 // ============================================================
+// F8 — pacote para a IA e relatórios (puro). Nada de nome, e-mail, data de nascimento ou id: só números, datas e insights.
+// ============================================================
+const pnTira=s=>String(s==null?"":s).replace(/\*/g,"");
+const pnPl=(nome,p)=>nome+": "+(p?p.v+"/100 ("+({ok:"bom",at:"atenção",fo:"fora"}[p.estado]||p.estado)+") — "+p.partes.map(x=>x.nome+" "+x.txt).join("; "):"sem dado");
+// Pacote da semana (texto simples) com o que a tela Semana mostra. dispensados: mapa do documento (os dispensados ficam fora).
+function pnPacoteSemana(ctl,trk,F,est,nowMs,rotulo,disp){
+  const cp=pnComp(ctl,nowMs),sg=pnSeg(ctl,nowMs),tr=trk&&F?pnTreino(trk,ctl,F,nowMs):null,sn=pnSono(ctl,nowMs),ad=pnAdesao(ctl,nowMs);
+  const ins=pnInsights(ctl,trk,nowMs,F,est).filter(i=>!pnDispensado(i,disp||{},nowMs));
+  const L=["PERÍODO: "+rotulo,"","PLACARES (0–100, com as partes que entram na conta):",
+    "- "+pnPl("Composição",cp.placar),"- "+pnPl("Segurança",sg.placar),"- "+pnPl("Treino",tr&&tr.placar),
+    "- "+pnPl("Sono e prontidão",pnPlacarSono(sn)),"- "+pnPl("Adesão",pnPlacarAde(ad)),"",
+    "NÚMEROS-CHAVE:"];
+  const p=cp.peso;
+  if(p.cur!=null)L.push("- Peso de tendência "+pnF(p.cur,1)+" kg; ritmo 28 d "+(p.ratePct!=null?pnF(p.ratePct,2,true)+" %/sem":"—")+(p.meta!=null?"; meta "+pnF(p.meta,1)+" kg":""));
+  if(cp.qual&&!cp.qual.so1)L.push("- Bioimpedâncias "+pnFmtDate(cp.qual.de.k)+" → "+pnFmtDate(cp.qual.ate.k)+": %GC "+pnF(cp.qual.de.bf,1)+" → "+pnF(cp.qual.ate.bf,1)+"; gordura "+pnF(cp.qual.dFat,1,true)+" kg; magra "+pnF(cp.qual.dLean,1,true)+" kg");
+  if(cp.prot.n)L.push("- Proteína 28 d: média "+pnF(cp.prot.media,2)+" g/kg; "+cp.prot.ok+" de "+cp.prot.n+" dias na meta de "+pnF(cp.prot.meta,1));
+  if(sg.pa)L.push("- Pressão "+sg.pa.sys+"/"+sg.pa.dia+" ("+sg.pa.cls.lbl+", "+(sg.pa.mode==="avg7"?"média 7 d":"1 leitura")+")");
+  if(sg.hct)L.push("- Hematócrito "+pnF(sg.hct.v,1)+"% em "+pnFmtDate(sg.hct.date)+" (teto "+pnF(sg.hct.uln,0)+")");
+  if(sn.media7!=null)L.push("- Sono 7 d "+pnF(sn.media7,1)+" h; prontidão "+(sn.hoje?sn.hoje.p.v:"—"));
+  if(tr&&tr.ult)L.push("- Treinos em 28 d: "+tr.n28+"; carga da semana "+pnF(tr.carga.atual,0)+" UA"+(tr.carga.acwr!=null?" (ACWR "+pnF(tr.carga.acwr,2)+")":""));
+  L.push("","INSIGHTS (mais importantes primeiro; nível · domínio · frase · evidência):");
+  ins.forEach(i=>L.push("- ["+({fo:"fora",at:"atenção",nt:"nota",ok:"bom"}[i.nivel])+" · "+i.dom+"] "+pnTira(i.frase)+(i.ev.length?" ("+i.ev.join("; ")+")":"")));
+  const temas=ins.filter(i=>i.tema).map(i=>i.tema);
+  if(temas.length){L.push("","TEMAS JÁ LEVANTADOS:");temas.forEach(t=>L.push("- "+t));}
+  return L.join("\n");
+}
+const PN_IA={modelo:"claude-opus-5-5",versao:"2026-10-21",beta:"server-side-fallback-2026-07-01",maxTokens:16000,
+  sistema:"Você escreve, em português do Brasil, um resumo curto da semana de uma pessoa que acompanha os próprios dados de saúde, treino e composição corporal. "+
+  "Use só os números e insights do pacote; não invente dados nem complete lacunas. Regras: aponte temas, nunca condutas — não recomende doses, drogas, exames, dietas ou treinos; quando algo pede atenção, diga que é tema para o médico, o nutricionista ou o personal. "+
+  "Não faça diagnóstico. Correlação é associação, não causa. Não use emoji. Escreva no máximo 220 palavras em três partes com estes títulos: 'A semana em uma frase', 'O que mudou' (até 4 itens, cada um com o número que o sustenta) e 'Temas para conversar' (até 3 itens, cada um dizendo com quem)."};
+// Corpo do pedido à API (puro, para testar): Claude Opus 5.5, esforço explícito, reserva do servidor para recusas
+function pnIaCorpo(sistema,texto,esforco){
+  return {model:PN_IA.modelo,max_tokens:PN_IA.maxTokens,system:sistema,output_config:{effort:esforco||"medium"},fallbacks:"default",
+    messages:[{role:"user",content:texto}]};
+}
+// Lê a resposta: {texto, recusa, modelo, uso} — recusa quando stop_reason = refusal; só blocos de texto
+function pnIaLe(r){
+  if(!r||typeof r!=="object")return {texto:"",recusa:false,erro:"resposta vazia"};
+  const t=(r.content||[]).filter(b=>b&&b.type==="text").map(b=>b.text).join("\n").trim();
+  return {texto:t,recusa:r.stop_reason==="refusal",cortado:r.stop_reason==="max_tokens",modelo:r.model||"",uso:r.usage||null};
+}
+// estimativa grosseira de tokens (≈ 4 caracteres por token) e custo do Opus 5.5 ($4 entrada, $20 saída por milhão)
+const pnIaEstimativa=(chars,saida)=>{const ent=Math.ceil(chars/4),sai=saida||1500;return {ent,sai,usd:ent*4e-6+sai*20e-6};};
+
+// ---------- relatórios (F8.3) ----------
+// rel = {titulo, periodo, secoes:[{titulo, itens:[texto]}|{titulo, tabela:{cab:[…], linhas:[[…]]}}], nota}
+function pnRelMedico(ctl,trk,F,nowMs,dias){
+  const C=ctl||{},de=nowMs-dias*PN_DAY,dk=pnKey(de),cp=pnComp(C,nowMs),sg=pnSeg(C,nowMs),sn=pnSono(C,nowMs),S=[];
+  const p=cp.peso,comp=[];
+  if(p.cur!=null)comp.push("Peso de tendência "+pnF(p.cur,1)+" kg (ritmo 28 d "+(p.ratePct!=null?pnF(p.ratePct,2,true)+" %/sem":"—")+")");
+  if(cp.qual&&!cp.qual.so1)comp.push("Bioimpedância "+pnFmtDate(cp.qual.ate.k)+": "+pnF(cp.qual.ate.bf,1)+"% GC; desde "+pnFmtDate(cp.qual.de.k)+": gordura "+pnF(cp.qual.dFat,1,true)+" kg, massa magra "+pnF(cp.qual.dLean,1,true)+" kg");
+  if(comp.length)S.push({titulo:"Composição corporal",itens:comp});
+  const pa=[];if(sg.pa){pa.push("Pressão "+(sg.pa.ctx==="casa"?"em casa":"no consultório")+": "+sg.pa.sys+"/"+sg.pa.dia+" mmHg — "+sg.pa.cls.lbl+" ("+(sg.pa.mode==="avg7"?"média de "+sg.pa.n+" leituras em 7 d":"1 leitura")+", meta "+sg.pa.meta.sys+"/"+sg.pa.meta.dia+")");
+    if(sg.pa.d30)pa.push("Últimos 30 d × 30 d anteriores: "+pnF(sg.pa.d30.sys,0,true)+"/"+pnF(sg.pa.d30.dia,0,true)+" mmHg");}
+  if(sg.fc.avg7!=null)pa.push(sg.fc.campo+" no sono (7 d): "+pnF(sg.fc.avg7,0)+" bpm"+(sg.fc.base!=null?" (base "+pnF(sg.fc.base,0)+")":""));
+  if(sn.o2&&sn.o2.n)pa.push("SpO2 no sono (relógio, 14 d): mínima abaixo de "+sn.o2.cut+"% em "+sn.o2.nLow+" de "+sn.o2.n+" noites");
+  if(pa.length)S.push({titulo:"Pressão, FC e sono",itens:pa});
+  if(sg.marc.length)S.push({titulo:"Exames (último de cada marcador acompanhado)",tabela:{cab:["Marcador","Último","Anterior","Meta ou faixa","Coleta","Reteste"],
+    linhas:sg.marc.map(m=>[m.name,m.q+pnF(m.v,m.v%1?1:0)+" "+m.unit,m.prev!=null?pnF(m.prev,m.prev%1?1:0):"—",(m.txt||"—")+(m.st==="hi"||m.st==="lo"?(m.st==="hi"?" · acima":" · abaixo"):""),pnFmtDate(m.date),m.dd==null?"—":m.dd<0?"vencido "+(-m.dd)+" d":"em "+m.dd+" d"])}});
+  // doses reais: mg/semana nos últimos 28 dias por droga (registro do Control)
+  const vec=(arr)=>CTL.weeklyDoseVec(arr||[],nowMs,28),eaa=vec(C.injections),glp=vec(C.glp1);
+  const ds=Object.entries(eaa).map(([d,v])=>[d,pnF(v,v%1?1:0)+" mg/sem","aplicações"]).concat(Object.entries(glp).map(([d,v])=>[d,pnF(v,v%1?2:0)+" mg/sem","GLP-1"]));
+  if(ds.length)S.push({titulo:"Doses registradas (média dos últimos 28 dias)",tabela:{cab:["Droga","Dose","Tipo"],linhas:ds}});
+  const h=sg.hct,dn=(C.donations||[]).filter(d=>d&&d.date&&String(d.date).slice(0,10)>=dk);
+  if(h||dn.length)S.push({titulo:"Hematócrito e doações",itens:[h?"Hct "+pnF(h.v,1)+"% em "+pnFmtDate(h.date)+(h.tr&&h.tr.slopeWk!=null?", "+pnF(h.tr.slopeWk,2,true)+" p.p./sem no regime atual":""):null,
+    dn.length?"Doações ou sangrias no período: "+dn.map(d=>pnFmtDate(String(d.date).slice(0,10))+(d.kind==="phl"?" (sangria)":"")).join(", "):"Nenhuma doação no período"].filter(Boolean)});
+  const mud=pnMudancas(C.changes).filter(m=>m.date.slice(0,10)>=dk);
+  if(mud.length)S.push({titulo:"Mudanças no período",itens:mud.map(m=>"#"+m.n+" "+pnFmtDate(m.date.slice(0,10))+": "+(m.what||m.kind||"")+(m.why?" — "+m.why:""))});
+  const temas=pnInsights(C,trk,nowMs,F).filter(i=>(i.dom==="seg"||i.dom==="comp"||i.dom==="son")&&i.tema&&!/personal/.test(i.tema)).map(i=>i.tema);
+  if(temas.length)S.push({titulo:"Temas para a consulta",itens:temas});
+  return {titulo:"Relatório para o médico",periodo:pnFmtDate(dk)+" a "+pnFmtDate(pnKey(nowMs)),secoes:S,
+    nota:"Gerado pelo Painel a partir do registro pessoal (Control e Tracker). Números do registro do próprio paciente; temas apontados não são conduta."};
+}
+function pnRelPersonal(ctl,trk,F,nowMs,dias){
+  const C=ctl||{},dk=pnKey(nowMs-dias*PN_DAY),S=[],cp=pnComp(C,nowMs),sn=pnSono(C,nowMs);
+  const tr=trk&&F?pnTreino(trk,C,F,nowMs):null;
+  if(tr&&tr.ult){
+    S.push({titulo:"Força dos âncoras",tabela:{cab:["Ficha","Exercício","e1RM atual","4 sem × 4 anteriores","Força relativa"],
+      linhas:tr.anc.map(a=>[a.letra,a.nome,a.atual!=null?pnF(a.atual,1)+" kg":"—",a.dPct!=null?pnF(a.dPct,1,true)+"%":"—",a.dRelPct!=null?pnF(a.dRelPct,1,true)+"%":"—"])}});
+    const v=tr.vol.lista.filter(x=>x.principal);
+    S.push({titulo:"Volume por músculo (últimos 7 dias, séries fracionadas)",tabela:{cab:["Músculo","Séries","Faixa","Estado"],
+      linhas:v.map(x=>[x.nome,pnF(x.v,1),x.faixa.max!=null?pnF(x.faixa.min,0)+"–"+pnF(x.faixa.max,0):"≥ "+pnF(x.faixa.min,0),x.st])}});
+    const c=tr.carga,g=tr.gat.filter(x=>x.ativo);
+    S.push({titulo:"Carga e recuperação",itens:["Treinos em 28 dias: "+tr.n28+" (meta "+tr.meta+"/semana)","Carga da semana "+pnF(c.atual,0)+" UA"+(c.acwr!=null?"; ACWR "+pnF(c.acwr,2):""),
+      g.length?"Gatilhos de deload do Guia ativos: "+g.map(x=>x.nome).join("; "):"Nenhum gatilho de deload ativo",
+      tr.recup.length?"Músculos menos recuperados: "+tr.recup.slice(0,3).map(x=>x.nome+" ("+x.score+")").join(", "):null].filter(Boolean)});
+  }
+  const p=cp.peso,cs=[];
+  if(p.cur!=null)cs.push("Peso de tendência "+pnF(p.cur,1)+" kg; ritmo 28 d "+(p.ratePct!=null?pnF(p.ratePct,2,true)+" %/sem":"—"));
+  if(cp.qual&&!cp.qual.so1)cs.push("Bioimpedância "+pnFmtDate(cp.qual.ate.k)+": "+pnF(cp.qual.ate.bf,1)+"% GC"+(cp.qual.dSmm!=null?"; músculo esquelético "+pnF(cp.qual.dSmm,1,true)+" kg desde "+pnFmtDate(cp.qual.de.k):""));
+  if(cp.prot.n)cs.push("Proteína: "+cp.prot.ok+" de "+cp.prot.n+" dias na meta (média "+pnF(cp.prot.media,2)+" g/kg)");
+  if(cs.length)S.push({titulo:"Composição e proteína",itens:cs});
+  const ss=[];if(sn.media7!=null)ss.push("Sono médio (7 d): "+pnF(sn.media7,1)+" h");if(sn.hoje)ss.push("Prontidão em "+pnFmtDate(sn.hoje.k)+": "+sn.hoje.p.v+"/100");
+  const sd=pnSonoDesempenho(C,trk,nowMs);if(sd.dif)ss.push("Noites < 6 h × ≥ 7 h: desempenho "+pnF(sd.dif.d,1,true)+" p.p. (IC 95% "+pnF(sd.dif.ci[0],1)+" a "+pnF(sd.dif.ci[1],1)+"; associação)");
+  if(ss.length)S.push({titulo:"Sono e prontidão",itens:ss});
+  const temas=pnInsights(C,trk,nowMs,F).filter(i=>i.dom==="tre"&&i.tema).map(i=>i.tema);
+  if(temas.length)S.push({titulo:"Temas para conversar",itens:temas});
+  return {titulo:"Relatório para o personal",periodo:pnFmtDate(dk)+" a "+pnFmtDate(pnKey(nowMs)),secoes:S,
+    nota:"Gerado pelo Painel a partir do registro pessoal. Sem dados do protocolo (doses e exames ficam fora deste relatório)."};
+}
+// relatório → texto simples (para colar no WhatsApp ou e-mail)
+function pnRelTexto(rel){
+  const L=[rel.titulo.toUpperCase(),rel.periodo,""];
+  rel.secoes.forEach(s=>{L.push(s.titulo);
+    if(s.itens)s.itens.forEach(x=>L.push("• "+x));
+    if(s.tabela)s.tabela.linhas.forEach(l=>L.push("• "+l.map((c,i)=>i?s.tabela.cab[i]+": "+c:c).join(" · ")));
+    L.push("");});
+  L.push(rel.nota);
+  return L.join("\n");
+}
+// ============================================================
 // F1.3 — dispensar insight e o documento próprio do Painel (tabela painel_data, a única em que o Painel escreve)
 // doc = {schemaVersion:1, _syncTs, dispensados:{id:{em, nivel, off?}}}. off:true = "mostrar de novo" (lápide, para a mescla).
 // ============================================================
@@ -3545,6 +3692,19 @@ async function pnDocSync(client,userId,local,nowMs,device){
     return {doc,enviado:true,erro:false};
   }catch(e){return {doc:pnDocNorm(local),enviado:false,erro:true};}
 }
+
+// ============================================================
+// F9.2 — memória das contas: mesmo resultado para os mesmos argumentos. Objetos contam pela identidade (os documentos
+// lidos nunca são alterados no lugar: cada leitura traz objetos novos), números e textos pelo valor. Quem recebe o
+// resultado não pode alterá-lo (copie antes). Cada função guarda até 300 resultados.
+// ============================================================
+const PN_FIM=Date.UTC(2999,0,1,12);
+const pnIds=new WeakMap();let pnIdN=0;
+const pnArgKey=a=>a&&typeof a==="object"?(pnIds.has(a)||pnIds.set(a,++pnIdN),"#"+pnIds.get(a)):typeof a+":"+String(a);
+function pnMemo(fn){const m=new Map();return function(...a){const k=a.map(pnArgKey).join("|");if(m.has(k))return m.get(k);const v=fn.apply(this,a);if(m.size>300)m.clear();m.set(k,v);return v;};}
+pnPesagens=pnMemo(pnPesagens);pnNoites=pnMemo(pnNoites);pnLabCat=pnMemo(pnLabCat);
+pnComp=pnMemo(pnComp);pnSeg=pnMemo(pnSeg);pnSono=pnMemo(pnSono);pnAdesao=pnMemo(pnAdesao);pnTreino=pnMemo(pnTreino);
+pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnSemanasCusto=pnMemo(pnSemanasCusto);pnEstoque=pnMemo(pnEstoque);pnInsights=pnMemo(pnInsights);
 </script>
 
 <script>
@@ -3554,7 +3714,7 @@ async function pnDocSync(client,userId,local,nowMs,device){
 // Só LÊ control_data e tracker_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="0.80";
+const APP_VERSION="1.01";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -3718,7 +3878,9 @@ function renderSync(){
 function goView(id){
   cur=viewOf(id).id;
   if(location.hash.slice(1)!==cur)history.replaceState(null,"","#"+cur);
+  const doMenu=!!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".side,.tabbar,#subtabs"));
   render();window.scrollTo(0,0);
+  if(doMenu)$("#main").focus({preventScroll:true});   // teclado e leitor de tela seguem para o conteúdo
 }
 
 // ---------------- render: telas ----------------
@@ -3746,7 +3908,22 @@ function viewFase(v){
 // ---------------- gráficos (Chart.js, mesma cópia do Control) ----------------
 const charts={};
 function killCharts(){for(const k in charts){try{charts[k].destroy();}catch(e){}delete charts[k];}}
-function mkChart(id,cfg){if(charts[id])charts[id].destroy();const el=document.getElementById(id);if(!el||!window.Chart)return null;return charts[id]=new Chart(el,cfg);}
+function mkChart(id,cfg){if(charts[id])charts[id].destroy();const el=document.getElementById(id);if(!el||!window.Chart)return null;charts[id]=new Chart(el,cfg);try{tabelaGrafico(charts[id],el);}catch(e){}return charts[id];}
+// F9.3: todo gráfico ganha, logo abaixo, os mesmos dados em tabela (leitor de tela, teclado, impressão). Faixas, bases e metas ficam fora.
+function tabelaGrafico(ch,el){
+  const box=el.closest(".chartbox");if(!box)return;
+  let d=box.nextElementSibling;if(!(d&&d.classList.contains("ctab"))){d=document.createElement("details");d.className="ctab";box.after(d);}
+  const ds=ch.data.datasets.filter(x=>x.label&&!/^(Faixa|base|Meta)/.test(x.label)&&x.data&&x.data.length);if(!ds.length){d.remove();return;}
+  const num=v=>v==null||!isFinite(v)?"—":pnF(v,Math.abs(v)<10&&v%1?2:v%1?1:0);
+  let cab,linhas;
+  if(ch.data.labels&&ch.data.labels.length){cab=["",...ds.map(x=>x.label)];linhas=ch.data.labels.map((l,i)=>[String(l),...ds.map(x=>{const v=x.data[i];return num(v&&typeof v==="object"?v.y:v);})]);}
+  else{const xs=[...new Set(ds.flatMap(x=>x.data.map(p=>p.x)))].sort((a,b)=>a-b),data=xs.some(x=>x>1e11);
+    const mp=ds.map(x=>{const m=new Map();x.data.forEach(p=>m.set(p.x,p.y));return m;});
+    cab=[data?"Data":(ch.options.scales&&ch.options.scales.x&&ch.options.scales.x.title&&ch.options.scales.x.title.text)||"x",...ds.map(x=>x.label)];
+    linhas=xs.map(x=>[data?pnFmtDate(pnKey(x)):num(x),...mp.map(m=>num(m.get(x)))]);}
+  const n=linhas.length,ult=linhas.slice(-60);
+  d.innerHTML=`<summary>Ver os dados em tabela${n>60?" (últimos 60 de "+n+")":""}</summary><div style="overflow-x:auto"><table><thead><tr>${cab.map((c,i)=>`<th${i?' class="n"':""}>${esc(c)}</th>`).join("")}</tr></thead><tbody>${ult.map(l=>`<tr>${l.map((c,i)=>`<td${i?' class="n"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
 const COR={s1:"#4F8DEF",s2:"#D1740D",s3:"#00A78B",s4:"#AD8B00",s5:"#C267BF",bal:"#5A6470",grid:"#262B33",tick:"#6B7380",amber:"#F0B44C",txt:"#ECEFF3",muted:"#A3ABB6"};
 if(window.Chart){
   Chart.defaults.locale="pt-BR";Chart.defaults.color=COR.muted;Chart.defaults.font.family="'IBM Plex Sans',system-ui,sans-serif";Chart.defaults.font.size=11;
@@ -3886,8 +4063,7 @@ function viewSemana(){
       <div class="cs">Balança (pontos) e tendência (linha), últimas 12 semanas até o fim do período. Linha tracejada numerada = mudança.</div>
       ${okPeso?`<div class="legend"><span><i class="pt" style="background:${COR.bal}"></i>Balança</span><span><i style="background:var(--s1)"></i>Tendência</span></div>
       <div class="chartbox" style="height:240px"><canvas id="chSemPeso" role="img" aria-label="Peso de tendência das últimas 12 semanas"></canvas></div>`:`<div class="empty">Sem pesagens no Control.</div>`}</div>
-    <div class="card c12 ai"><div class="ch"><h2>Resumo da semana com IA</h2><span class="sp"></span><span class="state nd">chega na F8</span></div>
-      <div class="cs" style="margin:6px 0 0">Só no botão, com a chave guardada neste PC e a prévia do que será enviado.</div></div>
+    ${iaCardSemana()}
   </div>`;
 }
 function drawSemana(){
@@ -4433,6 +4609,120 @@ document.addEventListener("input",e=>{
   else if(id==="simN"){simCur.nome=e.target.value;}
 });
 
+// ---------------- IA (F8): chave só neste navegador, prévia antes de enviar ----------------
+// A chave fica em localStorage["painel_ia_key"]: nunca vai para o documento do Painel, o Supabase ou o código.
+const iaChave=()=>{try{return localStorage.getItem("painel_ia_key")||"";}catch(e){return "";}};
+const iaUltimo=()=>lsGet("painel_ia_ultimo",null);
+let iaOcupado=false,relIa={};
+async function iaChamar(sistema,texto,esforco){
+  const k=iaChave();if(!k)throw new Error("Sem chave: configure em Ajustes");
+  let r;
+  try{r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":k,
+    "anthropic-version":PN_IA.versao,"anthropic-beta":PN_IA.beta,"anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify(pnIaCorpo(sistema,texto,esforco))});}
+  catch(e){throw new Error("Sem conexão com a API");}
+  let j=null;try{j=await r.json();}catch(e){}
+  if(!r.ok){const m=j&&j.error&&j.error.message||"";
+    throw new Error(r.status===401?"Chave recusada pela API (confira em Ajustes)":r.status===429?"Limite de uso da API atingido; tente mais tarde":r.status===529||r.status>=500?"API indisponível agora; tente de novo":"Erro "+r.status+(m?": "+m:""));}
+  const o=pnIaLe(j);
+  if(o.recusa&&!o.texto)throw new Error("O modelo recusou este pedido");
+  return o;
+}
+// diálogo de prévia: mostra exatamente o que sai (instrução + pacote), modelo e estimativa; resolve true ao enviar
+function iaPrevia(titulo,sistema,texto){
+  return new Promise(res=>{
+    const d=document.getElementById("iaDlg"),est=pnIaEstimativa(sistema.length+texto.length);
+    d.querySelector("h2").textContent=titulo;
+    d.querySelector(".iamet").textContent=`${PN_IA.modelo} · ~${fmtN(est.ent)} tokens de entrada · custo estimado ~US$ ${est.usd.toFixed(2).replace(".",",")} · vai para a API da Anthropic com a sua chave`;
+    d.querySelector("textarea").value="INSTRUÇÃO (system)\n"+sistema+"\n\nPACOTE (user)\n"+texto;
+    const fim=v=>{d.close();d.querySelector("[data-ia=ok]").onclick=null;d.querySelector("[data-ia=no]").onclick=null;res(v);};
+    d.querySelector("[data-ia=ok]").onclick=()=>fim(true);d.querySelector("[data-ia=no]").onclick=()=>fim(false);
+    d.onclose=()=>res(false);d.showModal();
+  });
+}
+async function iaResumoSemana(){
+  if(iaOcupado)return;const r=range(),tRef=tRefOf(r),c=ctlData(),t=trkData();if(!c)return;
+  const pacote=pnPacoteSemana(c,t,FICHAS,PDOC.estoque,tRef,(r.titulo?r.titulo+" · ":"")+r.rotulo,PDOC.dispensados);
+  if(!await iaPrevia("Resumo da semana com IA",PN_IA.sistema,pacote))return;
+  iaOcupado=true;render();
+  try{const o=await iaChamar(PN_IA.sistema,pacote,"medium");lsSet("painel_ia_ultimo",{rotulo:r.rotulo,texto:o.texto,em:Date.now(),modelo:o.modelo,cortado:o.cortado,uso:o.uso});toast("Resumo gerado");}
+  catch(e){toast(e.message);}
+  iaOcupado=false;render();
+}
+// texto da IA → HTML simples (títulos em linhas próprias, itens com "-" ou "•")
+function iaHtml(t){
+  return esc(t).split(/\n+/).map(l=>{const s=l.trim();if(!s)return "";const it=/^[-•*]\s+/.test(s);const x=s.replace(/^[-•*]\s+/,"").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/^#+\s*/,"");
+    return it?`<li>${x}</li>`:/^(A semana em uma frase|O que mudou|Temas para conversar|Resumo)\b/i.test(x)&&x.length<60?`<h3>${x.replace(/:$/,"")}</h3>`:`<p>${x}</p>`;}).join("").replace(/(<li>.*?<\/li>)+/g,m=>`<ul class="plain">${m}</ul>`);
+}
+function iaCardSemana(){
+  const k=iaChave(),u=iaUltimo();
+  return `<div class="card c12 ai"><div class="ch"><h2>Resumo da semana com IA</h2><span class="sp"></span>
+    ${k?`<button type="button" class="btn pri" data-act="ia-semana"${iaOcupado?" disabled":""}>${iaOcupado?"Gerando…":"Gerar resumo"}</button>`:`<button type="button" class="btn" data-go="aju">Configurar a chave</button>`}</div>
+    <div class="cs" style="margin:6px 0 0">${k?"Antes de enviar você vê exatamente o que vai (números e insights desta tela; sem nome nem e-mail). O texto aponta temas, não condutas.":"A chave da API fica só neste navegador. Sem chave, o resto do Painel funciona igual."}</div>
+    ${u&&u.texto?`<div class="iares">${iaHtml(u.texto)}<div class="k">Gerado ${pnAgo(u.em,Date.now())} para ${esc(u.rotulo||"")} · ${esc(u.modelo||"")}${u.cortado?" · texto cortado no limite":""} · guardado só neste aparelho</div></div>`:""}</div>`;
+}
+function iaCardAju(){
+  const k=iaChave();
+  return `<div class="card c12"><h2>IA (resumos e relatórios)</h2><div class="cs">Chave da API da Anthropic, guardada só neste navegador (nunca sincroniza nem vai para o Supabase). Modelo ${PN_IA.modelo}; cada resumo custa centavos de dólar, cobrados na sua conta da API.</div>
+    ${k?`<dl class="kv"><dt>Chave</dt><dd class="num">${esc(k.slice(0,10))}…${esc(k.slice(-4))}</dd></dl>
+      <div class="row"><button type="button" class="btn" data-act="ia-testar"${iaOcupado?" disabled":""}>Testar a chave</button><button type="button" class="btn" data-act="ia-apagar">Apagar a chave deste navegador</button></div>`
+    :`<div class="field"><label for="iaKey">Chave da API</label><input id="iaKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></div>
+      <button type="button" class="btn pri" data-act="ia-salvar">Guardar neste navegador</button>
+      <div class="cs" style="margin-top:8px">Crie a chave no Console da Anthropic (platform.claude.com) › API Keys. Use de preferência uma chave só para o Painel, com limite de gasto.</div>`}</div>`;
+}
+async function iaAcao(act){
+  if(act==="ia-salvar"){const v=($("#iaKey").value||"").trim();if(!/^sk-ant-/.test(v))return toast("A chave começa com sk-ant-");try{localStorage.setItem("painel_ia_key",v);}catch(e){}render();toast("Chave guardada neste navegador");return;}
+  if(act==="ia-apagar"){try{localStorage.removeItem("painel_ia_key");}catch(e){}render();toast("Chave apagada deste navegador");return;}
+  if(act==="ia-testar"){if(iaOcupado)return;iaOcupado=true;render();
+    try{await iaChamar("Responda apenas: OK.","Teste de conexão.","low");toast("Chave funcionando ✓");}catch(e){toast(e.message);}
+    iaOcupado=false;render();return;}
+  if(act==="ia-semana"){iaResumoSemana();return;}
+  if(act==="ia-rel"){iaRelatorio();return;}
+}
+
+// ---------------- tela Relatórios (F8.3) ----------------
+let relTipo="med",relDias=null;
+function relJanelas(){const c=ctlData()||{},h=pnKey(Date.now()),cs=(c.consults||[]).filter(x=>x&&x.date&&String(x.date).slice(0,10)<h).map(x=>String(x.date).slice(0,10)).sort();
+  const o=[[90,"90 dias"],[180,"180 dias"]];if(cs.length){const d=Math.max(7,Math.round((pnNoon(h)-pnNoon(cs[cs.length-1]))/PN_DAY));o.unshift([d,"desde a última consulta ("+pnFmtDate(cs[cs.length-1])+")"]);}return o;}
+function relAtual(){const c=ctlData(),t=trkData(),js=relJanelas();if(relDias==null)relDias=js[0][0];const tRef=tRefOf(range());
+  return relTipo==="med"?pnRelMedico(c,t,FICHAS,tRef,relDias):pnRelPersonal(c,t,FICHAS,tRef,relDias);}
+function relHtml(rel,ia){
+  return `<div class="relp" id="relPrint"><div class="relh"><h2>${esc(rel.titulo)}</h2><div class="cs">${esc(rel.periodo)}</div></div>
+    ${ia?`<section><h3>Resumo</h3>${iaHtml(ia)}</section>`:""}
+    ${rel.secoes.map(s=>`<section><h3>${esc(s.titulo)}</h3>${s.itens?`<ul class="plain">${s.itens.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
+      ${s.tabela?(()=>{const num=i=>i>0&&s.tabela.linhas.every(l=>/^([<>≤≥]\s?)?[−+-]?\d|^—$|^em \d|^vencido/.test(String(l[i])));return `<div style="overflow-x:auto"><table><thead><tr>${s.tabela.cab.map((c,i)=>`<th${num(i)?' class="n"':""}>${esc(c)}</th>`).join("")}</tr></thead><tbody>${s.tabela.linhas.map(l=>`<tr>${l.map((c,i)=>`<td${num(i)?' class="n"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;})():""}</section>`).join("")}
+    ${rel.secoes.length?"":`<div class="empty">Sem dados para este relatório no período.</div>`}
+    <p class="reln">${esc(rel.nota)}</p></div>`;
+}
+function viewRel(){
+  const c=ctlData();
+  if(!c&&!trkData())return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado.</div></div>`}</div>`;
+  const js=relJanelas();if(relDias==null||!js.some(j=>j[0]===relDias))relDias=js[0][0];
+  const rel=relAtual(),chave=relTipo+"|"+relDias,ia=relIa[chave];
+  return `<div class="g12">${semDados()}
+    <div class="card c12 noprint"><div class="ch" style="flex-wrap:wrap;gap:10px"><h2>Relatórios</h2><span class="sp"></span>
+      <div class="seg" role="group" aria-label="Para quem"><button type="button" data-rt="med" aria-pressed="${relTipo==="med"}">Médico</button><button type="button" data-rt="per" aria-pressed="${relTipo==="per"}">Personal</button></div>
+      <select id="relDias" aria-label="Período">${js.map(([d,n])=>`<option value="${d}"${d===relDias?" selected":""}>${esc(n)}</option>`).join("")}</select></div>
+      <div class="cs">${relTipo==="med"?"Composição, pressão, exames, doses registradas, Hct e doações, mudanças e temas.":"Força, volume, carga, recuperação, composição, proteína e sono — sem doses nem exames."} Termina no fim do período escolhido no topo.</div>
+      <div class="row"><button type="button" class="btn pri" data-act="rel-print">Imprimir ou salvar em PDF</button><button type="button" class="btn" data-act="rel-copiar">Copiar texto</button>
+        ${iaChave()?`<button type="button" class="btn" data-act="ia-rel"${iaOcupado?" disabled":""}>${iaOcupado?"Gerando…":ia?"Refazer resumo com IA":"Resumo com IA"}</button>`:""}</div></div>
+    <div class="card c12">${relHtml(rel,ia)}</div>
+  </div>`;
+}
+async function iaRelatorio(){
+  if(iaOcupado)return;const rel=relAtual(),txt=pnRelTexto(rel),chave=relTipo+"|"+relDias;
+  const sis=PN_IA.sistema.replace(/Escreva no máximo 220 palavras[\s\S]*$/,"")+"Escreva um parágrafo de até 120 palavras que abra o "+(relTipo==="med"?"relatório para o médico":"relatório para o personal")+", destacando o que mudou no período e os temas; sem títulos e sem lista.";
+  if(!await iaPrevia("Resumo do relatório com IA",sis,txt))return;
+  iaOcupado=true;render();
+  try{const o=await iaChamar(sis,txt,"medium");relIa[chave]=o.texto;toast("Resumo pronto");}catch(e){toast(e.message);}
+  iaOcupado=false;render();
+}
+async function relAcao(act){
+  const rel=relAtual(),ia=relIa[relTipo+"|"+relDias];
+  if(act==="rel-print"){document.body.classList.add("imprimindo");window.print();setTimeout(()=>document.body.classList.remove("imprimindo"),500);return;}
+  if(act==="rel-copiar"){const t=(ia?"RESUMO\n"+ia+"\n\n":"")+pnRelTexto(rel);
+    try{await navigator.clipboard.writeText(t);toast("Texto copiado");}catch(e){toast("Não foi possível copiar aqui");}return;}
+}
+
 function viewAju(){
   const now=Date.now();
   let conta;
@@ -4448,13 +4738,14 @@ function viewAju(){
     <div class="card c6"><h2>Neste aparelho</h2><div class="cs">Retrato guardado para abrir sem internet</div>
       <dl class="kv"><dt>Retrato</dt><dd>${D.control||D.tracker?pnAgo(D.lido,now):"nenhum"}</dd><dt>Contas do Control</dt><dd class="num">v${esc(CTL_VER)}</dd><dt>Contas do Tracker</dt><dd class="num">v${esc(TRK_VER)}</dd><dt>Painel</dt><dd class="num">v${APP_VERSION}</dd></dl>
       <div class="row"><button type="button" class="btn" data-act="limpar">Apagar o retrato deste aparelho</button></div></div>
+    ${iaCardAju()}
     <div class="card c12"><h2>Insights dispensados</h2><div class="cs">Valem no PC e no celular (tabela própria do Painel). Cada um volta sozinho se piorar ou depois de ${PN_DISP_DIAS} dias.</div>${dispList()}</div>
     <div class="card c12"><h2>Dados disponíveis</h2><div class="cs">Tudo o que o Painel encontrou nos dois apps, e se há registro no período escolhido (${esc(range().rotulo)})</div>${fontesTable(PN_FONTES.map(f=>f[0]),range())}</div>
     <div class="card c12"><h2>O que o Painel faz com os dados</h2>
       <ul class="plain"><li>Só lê as tabelas do Control e do Tracker. Nada que você faz aqui muda os apps.</li>
       <li>O retrato fica no IndexedDB deste navegador; "Apagar" tira só ele.</li>
       <li>A única tabela em que o Painel grava é a dele (<code>painel_data</code>): os insights dispensados, o estoque (itens, compras, preços) e o prazo de compra.</li>
-      <li>A chave da IA (fase F8) vai ficar só neste navegador e nunca sincroniza.</li></ul></div>
+      <li>A chave da IA fica só neste navegador e nunca sincroniza; o resumo gerado também fica só aqui.</li></ul></div>
   </div>`;
 }
 const INS_NOME={I0:"Poucas pesagens",I1:"Ritmo do peso",I2:"Qualidade da perda",I2b:"Bioimpedância antiga",I3:"Proteína",I4:"Resposta ao GLP-1",I20:"Projeção da meta",
@@ -4470,7 +4761,7 @@ function dispList(){
 const CTL_VER=(document.getElementById("calc-control").textContent.match(/Control v([\d.]+)/)||[])[1]||"?";
 const TRK_VER=(document.getElementById("calc-tracker").textContent.match(/Tracker v([\d.]+)/)||[])[1]||"?";
 // telas com conteúdo próprio (as outras mostram a fase do roadmap e os dados que vão usar)
-const VIEW_FN={semana:[viewSemana,drawSemana],comp:[viewComp,drawComp],seg:[viewSeg,drawSeg],lin:[viewLin,drawLin],tre:[viewTre,drawTre],son:[viewSon,drawSon],ade:[viewAde,drawAde],est:[viewEst,drawEst],sim:[viewSim,drawSim],aju:[viewAju,null]};
+const VIEW_FN={semana:[viewSemana,drawSemana],comp:[viewComp,drawComp],seg:[viewSeg,drawSeg],lin:[viewLin,drawLin],tre:[viewTre,drawTre],son:[viewSon,drawSon],ade:[viewAde,drawAde],est:[viewEst,drawEst],sim:[viewSim,drawSim],rel:[viewRel,null],aju:[viewAju,null]};
 function render(){
   renderSide();renderHead();killCharts();
   const v=viewOf(cur),fn=VIEW_FN[v.id];
@@ -4485,6 +4776,7 @@ document.addEventListener("click",async e=>{
   const ng=e.target.closest("[data-g]");if(ng){const first=VIEWS.find(v=>v.grupo===ng.dataset.g);if(first)goView(first.id);return;}
   const go=e.target.closest("[data-go]");if(go){goView(go.dataset.go);return;}
   const pk=e.target.closest("#perKind [data-k]");if(pk){per={kind:pk.dataset.k,off:0};lsSet("painel_periodo",per);render();return;}
+  const rt=e.target.closest("[data-rt]");if(rt){relTipo=rt.dataset.rt;render();return;}
   const tm=e.target.closest("[data-tm]");if(tm){treModo=tm.dataset.tm;render();return;}
   const mr=e.target.closest("[data-mk]");if(mr){selMk=mr.dataset.mk;render();return;}
   const cg=e.target.closest("[data-chg]");if(cg){selChg=cg.dataset.chg;render();return;}
@@ -4497,6 +4789,8 @@ document.addEventListener("click",async e=>{
   const act=a.dataset.act;
   if(act.startsWith("est-")){estAcao(act,a);return;}
   if(act.startsWith("sim-")){simAcao(act,a);return;}
+  if(act.startsWith("ia-")){iaAcao(act);return;}
+  if(act.startsWith("rel-")){relAcao(act);return;}
   if(act==="link"){
     const em=($("#sbEmail").value||"").trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return toast("Confira o e-mail");
     const c=sbClient();if(!c)return;a.disabled=true;
@@ -4509,7 +4803,7 @@ document.addEventListener("click",async e=>{
   if(act==="sair"){const c=sbClient();try{await c.auth.signOut();}catch(err){}D.user=null;renderSync();render();toast("Saiu — o retrato continua neste aparelho");return;}
   if(act==="limpar"){await idbClear();setData(null,null);D.lido=0;render();renderSync();toast("Retrato apagado deste aparelho");if(D.user)refresh(false);return;}
 });
-document.addEventListener("change",e=>{if(e.target.id==="linMed"){linMedida=e.target.value;drawLin();}});
+document.addEventListener("change",e=>{if(e.target.id==="linMed"){linMedida=e.target.value;drawLin();}if(e.target.id==="relDias"){relDias=+e.target.value;render();}});
 document.addEventListener("keydown",e=>{const r=e.target.closest&&e.target.closest("[data-mk]");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();selMk=r.dataset.mk;render();}});
 $("#perPrev").onclick=()=>{per.off--;lsSet("painel_periodo",per);render();};
 $("#perNext").onclick=()=>{if(per.off<0){per.off++;lsSet("painel_periodo",per);render();}};
@@ -4520,7 +4814,7 @@ window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(id&
 (async()=>{
   render();renderSync();
   const c=await idbGet("docs");
-  if(c&&(c.control||c.tracker)){setData(c.control,c.tracker);D.lido=c.lido||0;D.cache=true;render();renderSync();}
+  if(c&&(c.control||c.tracker)){setData(c.control,c.tracker);D.lido=c.lido||0;D.cache=true;render();renderSync();try{performance.mark("painel-retrato");}catch(e){}}
   loadSbLib();
 })();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("./sw.js").catch(()=>{});
