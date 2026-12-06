@@ -333,11 +333,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.02</div>
+<div id="verFooter" hidden>Painel · v1.10</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v6.50 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v6.70 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1214,6 +1214,43 @@ function trackerLogPatch(log,sessoes,desde){
   }
   return Object.assign({log:out},ch);
 }
+// Dieta (v6.60, F4·I1 do Projeto_Dieta): a proteína registrada no app Dieta preenche diet.log[k].prot[R] (e o pulso
+// meals[R]) nos dias >= desde, marcada em protSrc[R]="dieta". Registro manual (prot[R] sem a marca) vence. Some do
+// Dieta → sai daqui. entries = o mapa `log` da dieta_data ({id:{dia, R, p, off?}}). Devolve {log, add, upd, del, manual}.
+function dietaLogPatch(log,entries,desde,pulseG,dias){
+  const out=JSON.parse(JSON.stringify(log||{})),soma={},tot={},ch={add:[],upd:[],del:[],manual:[],kcal:[]},pg=pulseG>0?pulseG:30;
+  const ds=dias&&typeof dias==="object"?dias:{},r1=v=>Math.round(v*10)/10;
+  for(const e of Object.values(entries&&typeof entries==="object"?entries:{})){
+    if(!e||e.off||typeof e.dia!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e.dia)||!/^R[1-8]$/.test(e.R||"")||(desde&&e.dia<desde))continue;
+    (soma[e.dia]=soma[e.dia]||{})[e.R]=((soma[e.dia]||{})[e.R]||0)+(+e.p||0);
+    const t=tot[e.dia]=tot[e.dia]||{kcal:0,p:0,c:0,l:0,n:0};t.kcal+=+e.kcal||0;t.p+=+e.p||0;t.c+=+e.c||0;t.l+=+e.l||0;t.n++;
+  }
+  // I3 (v6.70): total do dia (só leitura) em log[dia].dieta = {kcal, p, c, l, n, completo}; some quando o Dieta não tem mais o dia
+  for(const k of Object.keys(out)){const d=out[k];if(d&&d.dieta&&!(desde&&k<desde)&&!tot[k]){delete d.dieta;ch.kcal.push(k);}}
+  for(const k of Object.keys(tot).sort()){const t=tot[k],c=ds[k],v={kcal:Math.round(t.kcal),p:r1(t.p),c:r1(t.c),l:r1(t.l),n:t.n,completo:!!(c&&!c.off&&c.completo)};
+    const d=out[k]||(out[k]={});if(JSON.stringify(d.dieta)===JSON.stringify(v))continue;d.dieta=v;ch.kcal.push(k);}
+  for(const k of Object.keys(out)){
+    const d=out[k],src=d&&d.protSrc;if(!src||(desde&&k<desde))continue;
+    for(const R of Object.keys(src)){if(src[R]==="dieta"&&!(soma[k]&&soma[k][R]!=null)){if(d.prot)delete d.prot[R];if(d.meals)delete d.meals[R];delete src[R];ch.del.push(k+":"+R);}}
+    if(!Object.keys(src).length)delete d.protSrc;
+  }
+  for(const k of Object.keys(soma).sort())for(const R of Object.keys(soma[k]).sort()){
+    const g=Math.round(soma[k][R]),d=out[k]||(out[k]={});d.prot=d.prot||{};d.meals=d.meals||{};const src=d.protSrc||{};
+    if(d.prot[R]!=null&&src[R]!=="dieta"){ch.manual.push(k+":"+R);continue;}
+    if(d.prot[R]===g&&src[R]==="dieta")continue;
+    (d.prot[R]==null?ch.add:ch.upd).push(k+":"+R);
+    d.prot[R]=g;d.meals[R]=g>=pg;d.protSrc={...src,[R]:"dieta"};
+  }
+  return Object.assign({log:out},ch);
+}
+// I3 (v6.70): calorias do app Dieta nos n dias até `ate` — médias só dos dias que o usuário marcou como completos lá
+// (dia parcial subestima). Sem dia completo: médias null.
+function dietaKcal(log,ate,n){
+  const o={dias:0,completos:0,kcal:null,p:null,c:null,l:null},s={kcal:0,p:0,c:0,l:0};
+  for(let i=0;i<n;i++){const d=(log||{})[addDaysKey(ate,-i)],v=d&&d.dieta;if(!v)continue;o.dias++;if(!v.completo)continue;o.completos++;for(const k in s)s[k]+=+v[k]||0;}
+  if(o.completos)for(const k in s)o[k]=k==="kcal"?Math.round(s[k]/o.completos):Math.round(s[k]/o.completos*10)/10;
+  return o;
+}
 
 // ---------- Sono do relógio (Samsung Health, v6.47) ----------
 // Arquivo da skill laudo-control (scripts/samsung.mjs, a partir do pacote "Baixar dados pessoais"): {formato:"control-sono",
@@ -1403,7 +1440,7 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,proteinDay,proteinTarget,protoSummary,psaTrend,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaKcal,dietaLogPatch,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,proteinDay,proteinTarget,protoSummary,psaTrend,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
@@ -2652,11 +2689,11 @@ function pnRange(kind,offset,hoje){
   return {de,ate,rotulo,titulo,futuro:de>hoje};
 }
 // Leitura das duas tabelas (só select). Para cada uma pergunta primeiro o _syncTs (barato); se é o mesmo do cache,
-// reaproveita o documento guardado; senão baixa o documento. Devolve {control, tracker, erros:[...]} onde cada lado é
+// reaproveita o documento guardado; senão baixa o documento. Devolve {control, tracker, dieta, erros:[...]} onde cada lado é
 // {data, ts, novo:boolean} ou null (sem linha naquela tabela para este usuário). Nunca escreve.
-const PN_TABELAS=[["control","control_data"],["tracker","tracker_data"]];
+const PN_TABELAS=[["control","control_data"],["tracker","tracker_data"],["dieta","dieta_data"]];   // dieta: I2, v1.10
 async function pnFetch(client,userId,cache){
-  const out={control:null,tracker:null,erros:[]};const c=cache||{};
+  const out={control:null,tracker:null,dieta:null,erros:[]};const c=cache||{};
   for(const [k,tab] of PN_TABELAS){
     try{
       const r1=await client.from(tab).select("ts:data->_syncTs").eq("user_id",userId).maybeSingle();
@@ -2677,8 +2714,8 @@ const PN_FONTES=[
   ["eaa","Aplicações (EAA e ancilares)","Control"],["glp1","Doses de GLP-1","Control"],["doacoes","Doações e sangrias","Control"],
   ["mudancas","Mudanças","Control"],["consultas","Consultas","Control"],["diario","Dias no diário","Control"],["dieta","Dias de dieta","Control"],
   ["sono","Noites com sono","Control"],["hrv","Noites com HRV","Control"],["spo2","Noites com SpO2","Control"],
-  ["treinos","Treinos finalizados","Tracker"],["series","Séries registradas","Tracker"]];
-function pnSources(ctl,trk){
+  ["treinos","Treinos finalizados","Tracker"],["series","Séries registradas","Tracker"],["dietaApp","Dias com refeições","Dieta"],["dietaComp","Dias completos","Dieta"]];
+function pnSources(ctl,trk,dta){
   const C=ctl||{},T=trk||{},o={};
   const arr=a=>Array.isArray(a)?a:[];
   const day=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):null;
@@ -2705,6 +2742,7 @@ function pnSources(ctl,trk){
   put("treinos",ses.map(s=>day(s.data)));
   const ser=[];ses.forEach(s=>arr(s.itens).forEach(it=>arr(it&&it.series).forEach(x=>{if(x&&x.ts)ser.push(day(s.data));})));
   put("series",ser);
+  const dd=pnDietaDias(dta);put("dietaApp",dd.map(d=>d.k));put("dietaComp",dd.filter(d=>d.completo).map(d=>d.k));
   return o;
 }
 // Quantos registros de uma fonte caem no período (datas inclusivas)
@@ -2923,12 +2961,12 @@ function pnInsightsComp(cp,nowMs){
   return out;
 }
 // F = fichas do Tracker (sem elas, os insights de treino ficam de fora)
-function pnInsights(ctl,trk,nowMs,F,est){
+function pnInsights(ctl,trk,nowMs,F,est,dta){
   const cp=pnComp(ctl,nowMs),sg=pnSeg(ctl,nowMs),tre=F?pnInsightsTre(pnTreino(trk,ctl,F,nowMs),cp,nowMs):[];
   const sn=pnSono(ctl,nowMs),so=pnInsightsSono(sn,pnSonoDesempenho(ctl,trk,nowMs),nowMs);
-  const ad=pnAdesao(ctl,nowMs),ade=pnInsightsAde(ad,pnSemanasCusto(ctl,trk,nowMs,ad),nowMs);
-  const eq=est?pnInsightsEst(pnEstoque(ctl,est,nowMs),nowMs):[];
-  return pnInsightsComp(cp,nowMs).concat(pnInsightsSeg(sg,nowMs),tre,so,ade,eq).sort((a,b)=>PN_NIVEL[a.nivel]-PN_NIVEL[b.nivel]||b.conf-a.conf);
+  const ad=pnAdesao(ctl,nowMs,undefined,dta),ade=pnInsightsAde(ad,pnSemanasCusto(ctl,trk,nowMs,ad),nowMs);
+  const eq=est?pnInsightsEst(pnEstoque(ctl,est,nowMs),nowMs):[],die=dta?pnInsightsDieta(pnDieta(dta,ctl,nowMs)):[];
+  return pnInsightsComp(cp,nowMs).concat(die,pnInsightsSeg(sg,nowMs),tre,so,ade,eq).sort((a,b)=>PN_NIVEL[a.nivel]-PN_NIVEL[b.nivel]||b.conf-a.conf);
 }
 
 // ============================================================
@@ -3314,15 +3352,16 @@ const pnLast3=pr=>{let n=0;for(let i=pr.length-1;i>=0;i--){const p=pr[i].p;if(!p
 // dietScore, trainHit/rawPlan, protein28, protAdh/drugActive). Mudou lá: mude aqui e no teste.
 // ============================================================
 // valor do dia por trilha: 0–1, ou null quando não há registro daquela trilha no dia
-const PN_TRILHAS=[["doses","Doses"],["supl","Suplementos"],["dieta","Dieta"],["prot","Proteína"],["agua","Água"],["treino","Treino no plano"],["sono","Sono ≥ 7 h"]];
-function pnAdesaoCtx(ctl,nowMs){
+const PN_TRILHAS=[["doses","Doses"],["supl","Suplementos"],["dieta","Dieta"],["kcal","Calorias (Dieta)"],["prot","Proteína"],["agua","Água"],["treino","Treino no plano"],["sono","Sono ≥ 7 h"]];
+function pnAdesaoCtx(ctl,nowMs,dta){
   const C=ctl||{},S=C.settings||{},ids=new Set(),items=[];
   (C.suppSchedule||[]).forEach(b=>(b&&b.items||[]).forEach(it=>{items.push(it);if(!it.optional)ids.add(it.id);}));
   const pes=pnPesagens(C.biometrics,nowMs),w=pes.length?pes[pes.length-1].v:null;
   const pr=S.protein||{},meta=CTL.proteinTarget(pr.perKg,w),pulse=pr.pulseG>0?pr.pulseG:30;
   const T=C.training||{},pat=T.pattern&&T.pattern.length?T.pattern:CTL.TRAIN_PATTERN_DEF;
   const doseDias=new Set();(C.injections||[]).concat(C.glp1||[]).forEach(i=>{if(i&&i.date)doseDias.add(pnKey(+new Date(i.date)));});
-  return {C,ids,items,metaProt:meta,pulse,agua:S.waterTarget||4000,pat,anchor:T.anchor||null,log:T.log||{},doseDias};
+  const dd={};if(dta)pnDietaDias(dta).forEach(d=>{if(d.completo)dd[d.k]=d;});   // I2: só dias completos do app Dieta
+  return {C,ids,items,metaProt:meta,pulse,agua:S.waterTarget||4000,pat,anchor:T.anchor||null,log:T.log||{},doseDias,dta,dd};
 }
 const pnIsRest=x=>{const s=(x||"").toLowerCase();return s.slice(0,4)==="desc"||CTL.isPlantao(x);};
 // categoria planejada do dia pela âncora + padrão (como rawPlan do Control; a letra não importa para "no plano")
@@ -3333,6 +3372,7 @@ function pnDia(cx,k){
   o.doses=cx.doseDias.has(k)?1:null;                                                   // só presença (a frequência vem de pnDoses)
   o.supl=d.supps&&Object.keys(d.supps).length&&cx.ids.size?Math.min(1,Object.keys(d.supps).filter(x=>d.supps[x]&&cx.ids.has(x)).length/cx.ids.size):null;
   o.dieta=dl&&dl.status?(dl.status==="on"||dl.status==="refeed"?1:dl.status==="partial"?0.5:0):null;
+  o.kcal=cx.dd&&cx.dd[k]?pnKcalNota(cx.dd[k].kcal,pnKcalMeta(cx.dta,k)):null;
   const g=dl&&dl.prot&&Object.keys(dl.prot).length?CTL.proteinDay(dl.prot,cx.pulse).total:null;
   o.prot=g==null||!cx.metaProt?null:g>=cx.metaProt?1:0;
   o.agua=d.water?Math.min(1,d.water/cx.agua):null;
@@ -3362,8 +3402,8 @@ function pnJanela(dias,tr,ate,n){
   if(tr==="supl"){if(!v.some(x=>x.o.supl!=null))return {pct:null,c:0};return {pct:Math.round(v.reduce((s,x)=>s+(x.o.supl||0),0)/n*100),c:v.filter(x=>x.o.supl!=null).length};}
   const c=v.filter(x=>x.o[tr]!=null);return c.length?{pct:Math.round(c.reduce((s,x)=>s+x.o[tr],0)/c.length*100),c:c.length}:{pct:null,c:0};
 }
-function pnAdesao(ctl,nowMs,diasN){
-  const cx=pnAdesaoCtx(ctl,nowMs),hoje=pnKey(nowMs),N=diasN||112,dias=[];
+function pnAdesao(ctl,nowMs,diasN,dta){
+  const cx=pnAdesaoCtx(ctl,nowMs,dta),hoje=pnKey(nowMs),N=diasN||112,dias=[];
   for(let i=N-1;i>=0;i--){const k=pnAddDays(hoje,-i);dias.push({k,o:pnDia(cx,k)});}
   const tr={};PN_TRILHAS.forEach(([t,nome])=>{if(t==="doses")return;
     const sem=[];for(let w=11;w>=0;w--){const r=pnJanela(dias,t,pnAddDays(hoje,-7*w),7);sem.push(r.pct);}
@@ -3697,6 +3737,53 @@ async function pnDocSync(client,userId,local,nowMs,device){
 }
 
 // ============================================================
+// I2 (v1.10) — app Dieta (tabela dieta_data, só select). Do documento de lá usa: log {id:{dia, R, kcal, p, c, l, off?}},
+// dias {dia:{completo, off?}}, metas {kcal} e hist {id:{de, kcal, off?}} (mudanças da meta). Só os dias que o usuário
+// marcou como completos entram em médias e na adesão (dia parcial subestima). Mudou o formato lá: mude aqui e o teste.
+// ============================================================
+const PN_DIETA={tol:0.10,tol2:0.20,min7:3,minGrupo:3};
+function pnDietaDias(dta){
+  const L=(dta&&dta.log)||{},ds=(dta&&dta.dias)||{},m={},r1=v=>Math.round(v*10)/10;
+  Object.values(L).forEach(e=>{if(!e||e.off||typeof e.dia!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e.dia))return;
+    const d=m[e.dia]||(m[e.dia]={k:e.dia,kcal:0,p:0,c:0,l:0,n:0,completo:false});d.kcal+=+e.kcal||0;d.p+=+e.p||0;d.c+=+e.c||0;d.l+=+e.l||0;d.n++;});
+  return Object.values(m).map(d=>{const c=ds[d.k];return {...d,kcal:Math.round(d.kcal),p:r1(d.p),c:r1(d.c),l:r1(d.l),completo:!!(c&&!c.off&&c.completo)};}).sort((a,b)=>a.k<b.k?-1:1);
+}
+// meta de kcal vigente no dia: a última mudança do histórico com de ≤ dia; sem histórico, a meta atual
+function pnKcalMeta(dta,k){
+  const h=Object.values((dta&&dta.hist)||{}).filter(x=>x&&!x.off&&x.kcal>0&&typeof x.de==="string");
+  if(h.length){const a=h.filter(x=>x.de<=k).sort((x,y)=>x.de<y.de?-1:x.de>y.de?1:(x.em||0)-(y.em||0));return a.length?a[a.length-1].kcal:null;}
+  const M=(dta&&dta.metas)||{};return M.kcal>0?M.kcal:null;
+}
+// nota do dia na trilha "Calorias": ±10% da meta = 1 · ±20% = 0,5 · fora = 0
+const pnKcalNota=(kcal,meta)=>{if(!(meta>0))return null;const r=Math.abs(kcal-meta)/meta;return r<=PN_DIETA.tol?1:r<=PN_DIETA.tol2?0.5:0;};
+function pnDieta(dta,ctl,nowMs){
+  const hoje=pnKey(nowMs),dias=pnDietaDias(dta).filter(d=>d.k<=hoje);if(!dias.length)return null;
+  const win=n=>dias.filter(d=>d.k>pnAddDays(hoje,-n)),comp=a=>a.filter(d=>d.completo);
+  const med=(a,f)=>a.length?a.reduce((s,d)=>s+d[f],0)/a.length:null;
+  const w7=win(7),w28=win(28),c7=comp(w7),c28=comp(w28),notas=c28.map(d=>pnKcalNota(d.kcal,pnKcalMeta(dta,d.k))).filter(v=>v!=null);
+  const T=((ctl||{}).training||{}).log||{},tr=c28.filter(d=>T[d.k]&&T[d.k].type==="train"),ou=c28.filter(d=>!(T[d.k]&&T[d.k].type==="train"));
+  return {dias,ult:dias[dias.length-1].k,n7:w7.length,c7:c7.length,kcal7:med(c7,"kcal"),p7:med(c7,"p"),n28:w28.length,c28:c28.length,kcal28:med(c28,"kcal"),p28:med(c28,"p"),
+    meta:pnKcalMeta(dta,hoje),naMeta:notas.length?Math.round(notas.reduce((s,v)=>s+v,0)/notas.length*100):null,nNotas:notas.length,
+    treino:{n:tr.length,p:med(tr,"p")},outros:{n:ou.length,p:med(ou,"p")},metaProt:ctl?pnAdesaoCtx(ctl,nowMs).metaProt:null};
+}
+// I21 calorias da semana × meta · I22 proteína nos dias de treino (Control: training.log type "train") × os outros
+function pnInsightsDieta(dt){
+  const out=[];if(!dt)return out;
+  if(dt.c7>=PN_DIETA.min7&&dt.meta){const r=(dt.kcal7-dt.meta)/dt.meta,ok=Math.abs(r)<=PN_DIETA.tol;
+    out.push({id:"I21",dom:"comp",nivel:ok?"ok":"nt",conf:dt.c7>=5?2:1,tela:"comp",
+      frase:ok?"*Calorias na meta*: média de "+pnF(dt.kcal7)+" kcal nos "+dt.c7+" dias completos da semana (meta "+pnF(dt.meta)+").":"Média de *"+pnF(dt.kcal7)+" kcal* nos "+dt.c7+" dias completos da semana, *"+pnF(Math.abs(r)*100)+"% "+(r>0?"acima":"abaixo")+"* da meta de "+pnF(dt.meta)+".",
+      ev:["app Dieta · 7 dias",dt.naMeta!=null?"calorias na meta (28 d): "+dt.naMeta+"%":""].filter(Boolean)});}
+  else if(dt.n7>=PN_DIETA.min7&&dt.c7<PN_DIETA.min7)out.push({id:"I21",dom:"comp",nivel:"nt",conf:1,tela:"comp",
+    frase:"*"+dt.n7+" dias* com refeições no Dieta nesta semana e "+dt.c7+" marcados como completos: as médias de calorias usam só os completos.",ev:["app Dieta · 7 dias"]});
+  if(dt.treino.n>=PN_DIETA.minGrupo&&dt.outros.n>=PN_DIETA.minGrupo&&dt.metaProt){const ab=dt.treino.p<dt.metaProt;
+    const o={id:"I22",dom:"comp",nivel:ab?"at":"ok",conf:dt.treino.n+dt.outros.n>=14?2:1,tela:"comp",
+      frase:"Proteína nos dias de *treino*: "+pnF(dt.treino.p)+" g ("+dt.treino.n+" dias) contra "+pnF(dt.outros.p)+" g nos outros ("+dt.outros.n+"); meta "+pnF(dt.metaProt)+" g.",
+      ev:["28 dias · só dias completos no Dieta","associação, não causa"]};
+    if(ab)o.tema="Proteína nos dias de treino abaixo da meta: tema para a nutricionista";out.push(o);}
+  return out;
+}
+
+// ============================================================
 // F9.2 — memória das contas: mesmo resultado para os mesmos argumentos. Objetos contam pela identidade (os documentos
 // lidos nunca são alterados no lugar: cada leitura traz objetos novos), números e textos pelo valor. Quem recebe o
 // resultado não pode alterá-lo (copie antes). Cada função guarda até 300 resultados.
@@ -3707,17 +3794,17 @@ const pnArgKey=a=>a&&typeof a==="object"?(pnIds.has(a)||pnIds.set(a,++pnIdN),"#"
 function pnMemo(fn){const m=new Map();return function(...a){const k=a.map(pnArgKey).join("|");if(m.has(k))return m.get(k);const v=fn.apply(this,a);if(m.size>300)m.clear();m.set(k,v);return v;};}
 pnPesagens=pnMemo(pnPesagens);pnNoites=pnMemo(pnNoites);pnLabCat=pnMemo(pnLabCat);
 pnComp=pnMemo(pnComp);pnSeg=pnMemo(pnSeg);pnSono=pnMemo(pnSono);pnAdesao=pnMemo(pnAdesao);pnTreino=pnMemo(pnTreino);
-pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnSemanasCusto=pnMemo(pnSemanasCusto);pnEstoque=pnMemo(pnEstoque);pnInsights=pnMemo(pnInsights);
+pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDieta=pnMemo(pnDieta);pnSemanasCusto=pnMemo(pnSemanasCusto);pnEstoque=pnMemo(pnEstoque);pnInsights=pnMemo(pnInsights);
 </script>
 
 <script>
 "use strict";
 // ============================================================
 // PAINEL — dashboard de leitura do Control + Tracker
-// Só LÊ control_data e tracker_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
+// Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.02";
+const APP_VERSION="1.10";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -3773,15 +3860,15 @@ const range=()=>pnRange(per.kind,per.off,hojeKey());
 
 // ---------------- dados ----------------
 // estado: {control:{data,ts}|null, tracker:{data,ts}|null, lido:ms, erros:[], user:{id,email}|null}
-let D={control:null,tracker:null,lido:0,erros:[],user:null,cache:false};
-let SRC=pnSources(null,null);
+let D={control:null,tracker:null,dieta:null,lido:0,erros:[],user:null,cache:false};
+let SRC=pnSources(null,null,null);
 const IDB_NAME="painel",IDB_STORE="kv";
 function idb(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error("sem IndexedDB"));const r=indexedDB.open(IDB_NAME,1);
   r.onupgradeneeded=()=>r.result.createObjectStore(IDB_STORE);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function idbGet(k){try{const db=await idb();return await new Promise(res=>{const q=db.transaction(IDB_STORE).objectStore(IDB_STORE).get(k);q.onsuccess=()=>res(q.result??null);q.onerror=()=>res(null);});}catch(e){return null;}}
 async function idbSet(k,v){try{const db=await idb();await new Promise(res=>{const t=db.transaction(IDB_STORE,"readwrite");t.objectStore(IDB_STORE).put(v,k);t.oncomplete=res;t.onerror=res;});}catch(e){}}
 async function idbClear(){try{const db=await idb();await new Promise(res=>{const t=db.transaction(IDB_STORE,"readwrite");t.objectStore(IDB_STORE).clear();t.oncomplete=res;t.onerror=res;});}catch(e){}}
-function setData(c,t){D.control=c;D.tracker=t;SRC=pnSources(c&&c.data,t&&t.data);}
+function setData(c,t,dt){D.control=c;D.tracker=t;D.dieta=dt||null;SRC=pnSources(c&&c.data,t&&t.data,dt&&dt.data);}
 
 // ---------------- Supabase (somente leitura) ----------------
 const SB_URL="https://ggsevlxwqcbybuybeibz.supabase.co";
@@ -3799,14 +3886,15 @@ async function refresh(manual){
   const u=await sbUser();D.user=u?{id:u.id,email:u.email||""}:null;
   if(!u){renderSync();if(manual)toast("Entre com o link de acesso primeiro");return render();}
   _busy=true;renderSync();
-  const r=await pnFetch(c,u.id,{control:D.control,tracker:D.tracker});
+  const r=await pnFetch(c,u.id,{control:D.control,tracker:D.tracker,dieta:D.dieta});
   _busy=false;D.erros=r.erros;
-  if(r.erros.length<2){D.lido=Date.now();D.cache=false;}
-  setData(r.control?{data:r.control.data,ts:r.control.ts}:null,r.tracker?{data:r.tracker.data,ts:r.tracker.ts}:null);
-  if((r.control&&r.control.novo)||(r.tracker&&r.tracker.novo)||!r.erros.length)
-    await idbSet("docs",{control:D.control,tracker:D.tracker,lido:D.lido,user:D.user});
+  if(r.erros.length<PN_TABELAS.length){D.lido=Date.now();D.cache=false;}
+  const lado=x=>x?{data:x.data,ts:x.ts}:null;
+  setData(lado(r.control),lado(r.tracker),lado(r.dieta));
+  if((r.control&&r.control.novo)||(r.tracker&&r.tracker.novo)||(r.dieta&&r.dieta.novo)||!r.erros.length)
+    await idbSet("docs",{control:D.control,tracker:D.tracker,dieta:D.dieta,lido:D.lido,user:D.user});
   renderSync();render();
-  if(manual)toast(r.erros.length?"Sem conexão com "+r.erros.map(k=>k==="control"?"o Control":"o Tracker").join(" e ")+" — mostrando o último retrato":"Dados atualizados ✓");
+  if(manual)toast(r.erros.length?"Sem conexão com "+r.erros.map(k=>({control:"o Control",tracker:"o Tracker",dieta:"o Dieta"})[k]).join(" e ")+" — mostrando o último retrato":"Dados atualizados ✓");
   clearTimeout(_refreshT);_refreshT=setTimeout(()=>refresh(false),REFRESH_MS);
   docSync();
 }
@@ -4015,7 +4103,7 @@ function insBlock(all,nowMs,limite){
   return insList(corte?vis.slice(0,limite):vis)+(corte?`<button type="button" class="btn mais" data-act="todos">Mostrar os outros ${vis.length-limite}</button>`:limite&&insTodos&&vis.length>limite?`<button type="button" class="btn mais" data-act="todos">Mostrar só os ${limite} primeiros</button>`:"")+(n?`<div class="dis-foot">${n} ${n===1?"insight dispensado":"insights dispensados"} · voltam se piorarem · <button type="button" class="lnk" data-go="aju">ver em Ajustes</button></div>`:"");
 }
 const tRefOf=r=>Math.min(pnNoon(r.ate)+PN_DAY/2-1,Date.now());
-const ctlData=()=>D.control&&D.control.data||null,trkData=()=>D.tracker&&D.tracker.data||null;
+const ctlData=()=>D.control&&D.control.data||null,trkData=()=>D.tracker&&D.tracker.data||null,dtaData=()=>D.dieta&&D.dieta.data||null;
 function placarTile(nome,cor,pl,prev,serie,fase,span){
   const d=pl&&prev?pl.v-prev.v:null;
   return `<div class="card score" style="grid-column:span ${span}"><div class="lab"><span class="dot" style="background:${cor}"></span>${esc(nome)}</div>
@@ -4034,9 +4122,9 @@ function viewSemana(){
   const sg=pnSeg(c,tRef),sgPrev=pnSeg(c,tRefOf(rp));
   const trP=t&&FICHAS?pnTreino(t,c,FICHAS,tRef).placar:null,trPrev=t&&FICHAS?pnTreino(t,c,FICHAS,tRefOf(rp)).placar:null;
   const snP=pnPlacarSono(pnSono(c,tRef)),snPrev=pnPlacarSono(pnSono(c,tRefOf(rp)));
-  const adP=pnPlacarAde(pnAdesao(c,tRef)),adPrev=pnPlacarAde(pnAdesao(c,tRefOf(rp))),serieA=[];for(let i=7;i>=0;i--){const q=pnPlacarAde(pnAdesao(c,tRef-i*7*PN_DAY,28));if(q)serieA.push(q.v);}
+  const dta=dtaData(),adP=pnPlacarAde(pnAdesao(c,tRef,undefined,dta)),adPrev=pnPlacarAde(pnAdesao(c,tRefOf(rp),undefined,dta)),serieA=[];for(let i=7;i>=0;i--){const q=pnPlacarAde(pnAdesao(c,tRef-i*7*PN_DAY,28,dta));if(q)serieA.push(q.v);}
   const serieT=[],serieN=[];for(let i=7;i>=0;i--){const tt=tRef-i*7*PN_DAY;if(t&&FICHAS){const p=pnTreino(t,c,FICHAS,tt).placar;if(p)serieT.push(p.v);}const q=pnPlacarSono(pnSono(c,tt));if(q)serieN.push(q.v);}
-  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque),ins=visiveis(insAll,Date.now()),dec=ins.filter(i=>i.tema);
+  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque,dtaData()),ins=visiveis(insAll,Date.now()),dec=ins.filter(i=>i.tema);
   const de=pnNoon(r.de)-PN_DAY/2,ate=tRef;
   const mud=[];
   pnMudancas(c&&c.changes).filter(x=>x.date.slice(0,10)>=r.de&&x.date.slice(0,10)<=r.ate).forEach(x=>mud.push({n:"#"+x.n,t:esc(x.what||x.kind||"Mudança"),s:pnFmtDate(x.date.slice(0,10))+(x.why?" · "+esc(x.why):"")}));
@@ -4079,7 +4167,7 @@ function viewComp(){
   const r=range(),c=ctlData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
   const cp=pnComp(c,tRef),p=cp.peso,q=cp.qual&&!cp.qual.so1?cp.qual:null,pr=cp.prot,pl=cp.placar;
-  const insAll=pnInsights(c,trkData(),tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="comp");
+  const insAll=pnInsights(c,trkData(),tRef,FICHAS,PDOC.estoque,dtaData()).filter(i=>i.dom==="comp");
   const last=cp.qual?cp.qual.ultima:null,ph=c.settings&&c.settings.currentPhase;
   // medidor do ritmo: escala de −1,5 a +1,0 %/sem
   const sc=[-1.5,1.0],pos=v=>Math.max(0,Math.min(100,(v-sc[0])/(sc[1]-sc[0])*100));
@@ -4115,6 +4203,7 @@ function viewComp(){
       :`<div class="empty">${cp.qual&&cp.qual.so1?"Só uma bioimpedância com %GC.":"Sem bioimpedâncias com %GC."}</div>`}</div>
     <div class="card c7"><h2>Proteína diária</h2><div class="cs">g/kg por dia, últimos 28 dias, contra a meta de ${pnF(pr.meta,1)} (Control). Dias abaixo em âmbar.</div>
       ${pr.n?`<div class="chartbox" style="height:190px"><canvas id="chCompProt" role="img" aria-label="Proteína por dia em gramas por quilo"></canvas></div>`:`<div class="empty">Nenhuma proteína anotada na dieta do Control nos últimos 28 dias.</div>`}</div>
+    ${ingCard(pnDieta(dtaData(),c,tRef),tRef)}
     <div class="card c12"><h2>O que os dados dizem sobre a composição</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
   </div>`;
 }
@@ -4125,6 +4214,34 @@ function drawComp(){
   const ch=charts.chCompPeso;
   chartGlp("chCompGlp",cp,de,ch?ch.scales.x.max:tRef);
   chartProt("chCompProt",cp.prot);
+  chartIng("chCompIng",pnDieta(dtaData(),ctlData(),tRef),cp,tRef);
+}
+// I2 (v1.10): ingestão do app Dieta × peso de tendência, 8 semanas
+function ingCard(dt,tRef){
+  if(!dt)return `<div class="card c12"><h2>Ingestão e peso</h2><div class="empty">Sem refeições do app Dieta neste e-mail. Com o Dieta em uso, as calorias de cada dia aparecem aqui contra o peso.</div></div>`;
+  return `<div class="card c12"><h2>Ingestão e peso</h2><div class="cs">kcal por dia no app Dieta (dias parciais em cinza: não entram nas médias), meta do Dieta e peso de tendência do Control. Últimas 8 semanas até ${pnFmtDate(pnKey(tRef))}.</div>
+    <div class="legend"><span><i style="background:var(--s1)"></i>Dia completo</span><span><i style="background:${COR.bal}"></i>Dia parcial</span><span><i class="dash" style="color:${COR.txt}"></i>Meta</span><span><i style="background:var(--s2)"></i>Peso de tendência</span></div>
+    <div class="chartbox" style="height:240px"><canvas id="chCompIng" role="img" aria-label="Calorias por dia e peso de tendência"></canvas></div>
+    <div class="rows" style="margin-top:8px"><div class="rw"><span>Média 7 dias<small>${dt.c7} dias completos de ${dt.n7} com registro</small></span><span class="num">${dt.kcal7!=null?pnF(dt.kcal7)+" kcal":"—"}</span></div>
+      <div class="rw"><span>Média 28 dias<small>${dt.c28} dias completos de ${dt.n28}</small></span><span class="num">${dt.kcal28!=null?pnF(dt.kcal28)+" kcal":"—"}</span></div>
+      <div class="rw"><span>Calorias na meta (28 d)<small>±10% da meta conta inteiro, ±20% conta metade</small></span><span class="num">${dt.naMeta!=null?dt.naMeta+"%":"—"}</span></div>
+      <div class="rw"><span>Proteína: dias de treino × outros<small>${dt.treino.n} e ${dt.outros.n} dias completos em 28</small></span><span class="num">${dt.treino.p!=null?pnF(dt.treino.p):"—"} × ${dt.outros.p!=null?pnF(dt.outros.p):"—"} g</span></div></div></div>`;
+}
+function chartIng(id,dt,cp,tRef){
+  if(!dt)return false;const ate=pnKey(tRef),ks=[];for(let i=55;i>=0;i--)ks.push(pnAddDays(ate,-i));
+  const by={};dt.dias.forEach(d=>by[d.k]=d);const tr=cp.peso.trend||[];
+  const pesoAt=k=>{const t=pnNoon(k)+PN_DAY/2;let v=null;for(const x of tr){if(x.t<=t)v=x.v;else break;}return v;};
+  const dta=dtaData(),metas=ks.map(k=>pnKcalMeta(dta,k)),pes=ks.map(k=>tr.length&&pnNoon(k)>=tr[0].t-PN_DAY?pesoAt(k):null);
+  mkChart(id,{type:"bar",data:{labels:ks.map(pnFmtDay),datasets:[
+    {type:"line",label:"Meta",data:metas,borderColor:COR.txt,borderDash:[4,4],borderWidth:1.2,pointRadius:0,pointHoverRadius:0,stepped:true,order:0,yAxisID:"y"},
+    {type:"line",label:"Peso",data:pes,borderColor:COR.s2,borderWidth:2,pointRadius:0,pointHoverRadius:3,tension:.25,spanGaps:true,order:1,yAxisID:"y2"},
+    {label:"Calorias",data:ks.map(k=>by[k]?by[k].kcal:null),backgroundColor:ks.map(k=>by[k]&&by[k].completo?"rgba(79,141,239,.85)":COR.bal),borderRadius:3,borderSkipped:"bottom",order:2,yAxisID:"y"}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
+      scales:{x:{grid:{display:false},ticks:{color:COR.tick,maxTicksLimit:8,maxRotation:0,font:{family:"'IBM Plex Mono',monospace"}}},
+        y:yNum(0,{beginAtZero:true}),y2:yNum(1,{position:"right",beginAtZero:false,grid:{display:false},grace:"10%"})},
+      plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{title:it=>it.length?pnFmtDate(ks[it[0].dataIndex]):"",
+        label:it=>it.parsed.y==null?null:" "+it.dataset.label+"  "+(it.dataset.label==="Peso"?pnF(it.parsed.y,1)+" kg":pnF(it.parsed.y)+" kcal"+(it.dataset.label==="Calorias"&&!(by[ks[it.dataIndex]]||{}).completo?" (parcial)":""))}}}}});
+  return true;
 }
 
 // ---------------- tela Segurança (F3.1, F3.2) ----------------
@@ -4138,7 +4255,7 @@ function viewSeg(){
   const r=range(),c=ctlData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
   const sg=pnSeg(c,tRef),pl=sg.placar,p=sg.pa,h=sg.hct,f=sg.fc;
-  const insAll=pnInsights(c,trkData(),tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="seg"),temas=visiveis(insAll,Date.now()).filter(i=>i.tema);
+  const insAll=pnInsights(c,trkData(),tRef,FICHAS,PDOC.estoque,dtaData()).filter(i=>i.dom==="seg"),temas=visiveis(insAll,Date.now()).filter(i=>i.tema);
   const venc=sg.marc.filter(m=>m.dd!=null&&m.dd<0).length;
   const kpi=(k,v,u,d)=>`<div class="kpi"><div class="k">${k}</div><div class="v">${v}${v!=="—"&&u?`<small>${u}</small>`:""}</div><div class="d">${d||""}</div></div>`;
   if(!selMk||!sg.marc.find(m=>m.k===selMk)){const w=sg.marc.find(m=>m.st==="hi"||m.st==="lo")||sg.marc.find(m=>m.k==="hct")||sg.marc[0];selMk=w?w.k:null;}
@@ -4270,7 +4387,7 @@ function viewTre(){
   const r=range(),t=trkData(),c=ctlData(),tRef=tRefOf(r);
   if(!t||!FICHAS)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Tracker neste e-mail.</div></div>`}</div>`;
   const tr=pnTreino(t,c,FICHAS,tRef),pl=tr.placar,cp=pnComp(c,tRef);
-  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="tre");
+  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque,dtaData()).filter(i=>i.dom==="tre");
   const d=tr.anc.filter(a=>a.dPct!=null),md=d.length?d.reduce((s,a)=>s+a.dPct,0)/d.length:null,at=tr.gat.filter(g=>g.ativo).length;
   const vol=tr.vol.lista.slice().sort((a,b)=>(b.principal-a.principal)||b.v-a.v),vmax=Math.max(22,...vol.map(x=>x.v));
   return `<div class="g12">${semDados()}
@@ -4324,7 +4441,7 @@ function viewSon(){
   const r=range(),c=ctlData(),t=trkData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
   const sn=pnSono(c,tRef),pl=pnPlacarSono(sn),sd=pnSonoDesempenho(c,t,tRef),h=sn.hoje;
-  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="son");
+  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque,dtaData()).filter(i=>i.dom==="son");
   const comp=h?h.p.comp:{},cmp=(nome,x,txt)=>x?`<div class="rw"><span>${nome}<small>${esc(txt)}</small></span><span class="num">${Math.round(x.v)}</span></div>`:"";
   // heatmap: um ano por linha, uma célula por semana (média de horas)
   const anos={};sn.semanas.forEach(w=>{const iw=pnIsoWeek(w.de),y=iw.ano,wk=iw.semana;(anos[y]=anos[y]||{})[wk]=w;});
@@ -4385,8 +4502,8 @@ const heatOf=(t,v)=>v==null?HEATC.none:t==="doses"?HEATC.alt:v>=0.85?HEATC.high:
 function viewAde(){
   const r=range(),c=ctlData(),t=trkData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
-  const ad=pnAdesao(c,tRef),pl=pnPlacarAde(ad),T=ad.tr,sems=pnSemanasCusto(c,t,tRef,ad);
-  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="ade");
+  const ad=pnAdesao(c,tRef,undefined,dtaData()),pl=pnPlacarAde(ad),T=ad.tr,sems=pnSemanasCusto(c,t,tRef,ad);
+  const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque,dtaData()).filter(i=>i.dom==="ade");
   const pc=x=>x.pct==null?"—":x.pct+"%";
   const dias=ad.dias.slice(-91),MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
   const cab=dias.map((d,i)=>{const dd=new Date(pnNoon(d.k));return dd.getDate()===1||i===0?`<span class="cm" style="grid-column:${i+1}">${MES[dd.getMonth()]}</span>`:"";}).join("");
@@ -4448,7 +4565,7 @@ function compraForm(it){
 function viewEst(){
   const r=range(),c=ctlData(),tRef=tRefOf(r);
   if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
-  const st=pnEstoque(c,PDOC.estoque,tRef),cd=pnCustoDoses(c,PDOC.estoque,tRef),insAll=pnInsights(c,trkData(),tRef,FICHAS,PDOC.estoque).filter(i=>i.dom==="ext");
+  const st=pnEstoque(c,PDOC.estoque,tRef),cd=pnCustoDoses(c,PDOC.estoque,tRef),insAll=pnInsights(c,trkData(),tRef,FICHAS,PDOC.estoque,dtaData()).filter(i=>i.dom==="ext");
   const prox=st.itens.find(i=>i.dias!=null&&i.restante>=0),custoSem=st.itens.reduce((s,i)=>s+(i.custoSem||0),0),ano=pnKey(tRef).slice(0,4);
   const gastoAno=st.itens.reduce((s,i)=>s+i.compras.filter(cp=>cp.data.slice(0,4)===ano).reduce((a,cp)=>a+(cp.preco||0),0),0);
   const linhas=st.itens.map(i=>`<tr><td><b>${esc(i.droga)}</b><small>${esc((PN_FORMAS.find(f=>f[0]===i.forma)||[,""])[1])} de ${i.mgUn!=null?pnF(i.mgUn,i.mgUn%1?1:0)+" mg":"—"} · ${i.compras.length} ${i.compras.length===1?"compra":"compras"}</small></td>
@@ -4753,7 +4870,7 @@ function viewAju(){
 }
 const INS_NOME={I0:"Poucas pesagens",I1:"Ritmo do peso",I2:"Qualidade da perda",I2b:"Bioimpedância antiga",I3:"Proteína",I4:"Resposta ao GLP-1",I20:"Projeção da meta",
   I10:"Força dos âncoras",I11:"Volume por músculo",I12:"Carga e deload",I13:"Prontidão",I14:"Sono × desempenho",I15:"SpO2 no sono",I16s:"Sono curto",
-  I18:"Estoque",I16:"Adesão da semana",I16d:"Doses abaixo da cadência",I17:"Custo da falha",
+  I18:"Estoque",I21:"Calorias da semana",I22:"Proteína nos dias de treino",I16:"Adesão da semana",I16d:"Doses abaixo da cadência",I17:"Custo da falha",
   I5:"Hematócrito",I6:"Pressão arterial",I7:"Fora da meta ou faixa",I7b:"Marcador indo para a borda",I8:"Retestes",I9:"FC no sono"};
 const insNome=id=>{const [a,k]=String(id).split(":");if(a==="I18"){const it=PDOC.estoque.itens[k];return "Estoque: "+(it&&it.droga||k);}const m=k&&CTL.LAB_CAT.find(x=>x[0]===k);return (INS_NOME[a]||a)+(k?": "+(m?m[1]:k):"");};
 function dispList(){
@@ -4784,7 +4901,7 @@ document.addEventListener("click",async e=>{
   const mr=e.target.closest("[data-mk]");if(mr){selMk=mr.dataset.mk;render();return;}
   const cg=e.target.closest("[data-chg]");if(cg){selChg=cg.dataset.chg;render();return;}
   const di=e.target.closest("[data-dis]");if(di){
-    const r=range(),all=pnInsights(ctlData(),trkData(),tRefOf(r),FICHAS,PDOC.estoque),ins=all.find(i=>i.id===di.dataset.dis);if(!ins)return;
+    const r=range(),all=pnInsights(ctlData(),trkData(),tRefOf(r),FICHAS,PDOC.estoque,dtaData()),ins=all.find(i=>i.id===di.dataset.dis);if(!ins)return;
     docSave(pnDispensar(PDOC,ins,Date.now()));render();
     toast("Insight dispensado — volta se piorar",()=>{docSave(pnReativar(PDOC,ins.id,Date.now()));render();});return;}
   const re=e.target.closest("[data-reat]");if(re){docSave(pnReativar(PDOC,re.dataset.reat,Date.now()));render();toast("O insight volta a aparecer");return;}
@@ -4817,7 +4934,7 @@ window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(id&
 (async()=>{
   render();renderSync();
   const c=await idbGet("docs");
-  if(c&&(c.control||c.tracker)){setData(c.control,c.tracker);D.lido=c.lido||0;D.cache=true;render();renderSync();try{performance.mark("painel-retrato");}catch(e){}}
+  if(c&&(c.control||c.tracker||c.dieta)){setData(c.control,c.tracker,c.dieta);D.lido=c.lido||0;D.cache=true;render();renderSync();try{performance.mark("painel-retrato");}catch(e){}}
   loadSbLib();
 })();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("./sw.js").catch(()=>{});
