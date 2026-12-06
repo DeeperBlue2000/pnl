@@ -333,11 +333,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.10</div>
+<div id="verFooter" hidden>Painel · v1.11</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v6.70 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v6.71 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1446,7 +1446,7 @@ const RETEST_BY_TIER={1:120,2:180,3:365};
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v2.65 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v2.66 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -3804,7 +3804,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.10";
+const APP_VERSION="1.11";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -3873,7 +3873,8 @@ function setData(c,t,dt){D.control=c;D.tracker=t;D.dieta=dt||null;SRC=pnSources(
 // ---------------- Supabase (somente leitura) ----------------
 const SB_URL="https://ggsevlxwqcbybuybeibz.supabase.co";
 const SB_KEY="sb_publishable_ZefrNwErFR8r3fs6u6y8Yw_purpot0R";   // chave publicável (a mesma do Control e do Tracker; o RLS protege)
-const SB_LIB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js";
+// supabase-js com versão exata e integridade (AU3, auditoria de 06/12/2026): trocar os dois juntos, nos quatro apps (o teste do hub confere)
+const SB_LIB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js",SB_SRI="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ";
 const SB_SESSION_KEY="painel_sb_session", REFRESH_MS=10*60000;
 let _sb=null,_sbLib="carregando",_busy=false,_refreshT=null;
 function sbClient(){
@@ -3927,7 +3928,7 @@ function sbInit(){
 }
 function loadSbLib(){
   if(!/^https?:$/.test(location.protocol)){_sbLib="indisponível";renderSync();return render();}
-  const s=document.createElement("script");s.src=SB_LIB;s.async=true;s.onload=sbInit;
+  const s=document.createElement("script");s.src=SB_LIB;s.integrity=SB_SRI;s.crossOrigin="anonymous";s.async=true;s.onload=sbInit;
   s.onerror=()=>{_sbLib="indisponível";renderSync();render();};document.head.appendChild(s);
 }
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&D.user&&Date.now()-D.lido>REFRESH_MS)refresh(false);});
