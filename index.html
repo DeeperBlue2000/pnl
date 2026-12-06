@@ -333,11 +333,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.13</div>
+<div id="verFooter" hidden>Painel · v1.14</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v6.80 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v6.90 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -939,7 +939,7 @@ function unwrapImport(j){
 }
 // Contagem por coleção e período coberto (primeiro e último dia com registro) — bloco "meta" do pacote.
 // d: o db → {contagens:{coleção: n}, de:"YYYY-MM-DD"|null, ate:"YYYY-MM-DD"|null}
-const EXPORT_ARRAYS=["injections","glp1","glp1sym","biometrics","labs","checkins","pressures","donations","changes","mrpa","consults",
+const EXPORT_ARRAYS=["injections","glp1","glp1sym","biometrics","labs","checkins","pressures","donations","changes","mrpa","consults","temas",
   "drugs","glp1Drugs","suppSchedule","suppVersions","labMarkers"];
 function exportCounts(d){
   const o=d||{},c={},days=[];
@@ -1391,6 +1391,41 @@ function pushAgenda(cfg,f,hoje,tz){
   if(ok(cfg.pa)&&f.pa)[0,1,2].forEach(n=>{const k=dia(n);itens.push({id:"pa:"+k,em:avisoEm(k,cfg.pa.hora,tz),titulo:"Pressão em casa",corpo:"Dia de medir a pressão em casa.",url:"./",tag:"pa"});});
   return {tz,itens,diarios};
 }
+
+// ---------- Sintomas cardíacos (AU17, v6.90) ----------
+// daily[k].cardio = {disp 0–4 (falta de ar, escala do tipo mMRC), palp, edema, tont (true/false)}.
+// Sinal âmbar, sempre "tema para o cardiologista" (nunca conduta): falta de ar média dos últimos 7 dias ≥ 0,5 ponto
+// acima da média dos 28 dias anteriores (≥ 3 e ≥ 7 dias com registro), falta de ar 3 ou 4 em algum dos 7 dias,
+// ou inchaço em 2 ou mais dos 7 dias.
+const CARDIO_DISP=["sem falta de ar","só em esforço forte","ao subir escada ou andar rápido","me faz parar ao andar no plano","nas atividades leves ou em repouso"];
+const CARDIO_SX={palp:"palpitação",edema:"inchaço nas pernas",tont:"tontura"};
+function cardioSintomas(daily,hoje){
+  daily=daily||{};const dia=n=>{const d=new Date(hoje+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-n);return d.toISOString().slice(0,10);};
+  const rec=k=>{const c=daily[k]&&daily[k].cardio;return c&&typeof c==="object"?c:null;};
+  const ult=[],base=[],serie=[];let palp=0,edema=0,tont=0,max7=null;
+  for(let n=0;n<35;n++){const k=dia(n),c=rec(k);if(!c)continue;const d=c.disp!=null&&isFinite(+c.disp)?+c.disp:null;
+    if(n<7){if(d!=null){ult.push(d);max7=max7==null?d:Math.max(max7,d);}if(c.palp)palp++;if(c.edema)edema++;if(c.tont)tont++;}
+    else if(d!=null)base.push(d);
+    if(n<28)serie.push({k,disp:d,palp:!!c.palp,edema:!!c.edema,tont:!!c.tont});}
+  const m=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null,m7=m(ult),mb=m(base),motivos=[];
+  if(ult.length>=3&&base.length>=7&&m7-mb>=0.5)motivos.push("falta de ar maior nos últimos 7 dias que nos 28 anteriores");
+  if(max7!=null&&max7>=3)motivos.push("falta de ar em atividade leve ou ao andar no plano");
+  if(edema>=2)motivos.push("inchaço nas pernas em "+edema+" dos últimos 7 dias");
+  return {n7:ult.length,nBase:base.length,m7,mBase:mb,max7,palp7:palp,edema7:edema,tont7:tont,sinal:motivos.length>0,motivos,serie:serie.reverse()};
+}
+
+// ---------- Temas para o médico (AU16, v6.90) ----------
+// db.temas = [{id, esp, texto, origem ("manual" ou "sinal:<id>"), date (criado, AAAA-MM-DD), levado, resposta, fechado}]
+// Aberto = sem "fechado"; os abertos ainda não levados vêm antes, depois os levados sem resposta final.
+const TEMA_ESP={cardio:"Cardiologia",andro:"Andrologia",endo:"Endocrinologia",sono:"Sono e otorrino",nutri:"Nutrição",outro:"Outro"};
+function temasDe(temas,esp){
+  const L=(Array.isArray(temas)?temas:[]).filter(t=>t&&(!esp||t.esp===esp));
+  const ord=(a,b)=>String(a.date||"").localeCompare(String(b.date||""));
+  return {novos:L.filter(t=>!t.fechado&&!t.levado).sort(ord),levados:L.filter(t=>!t.fechado&&t.levado).sort(ord),
+    fechados:L.filter(t=>t.fechado).sort((a,b)=>String(b.fechado).localeCompare(String(a.fechado)))};
+}
+// Já existe tema aberto com a mesma origem (evita guardar o mesmo sinal duas vezes)?
+const temaAberto=(temas,origem)=>(Array.isArray(temas)?temas:[]).some(t=>t&&!t.fechado&&t.origem===origem);
 // catálogo de exames (do script da aplicação do Control)
 const LAB_GROUPS=[["horm","Hormônios"],["sangue","Hematologia, ferro e inflamação"],["lip","Lipídios"],["fig","Fígado e músculo"],
   ["rim","Rim e eletrólitos"],["metab","Metabolismo e vitaminas"],["tir","Tireoide"],["coag","Coagulação"],["cor","Coração e próstata"]];
@@ -1463,7 +1498,7 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaKcal,dietaLogPatch,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaKcal,dietaLogPatch,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
@@ -3835,7 +3870,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.13";
+const APP_VERSION="1.14";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
