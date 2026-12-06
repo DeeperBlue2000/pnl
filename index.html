@@ -333,11 +333,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.11</div>
+<div id="verFooter" hidden>Painel · v1.13</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v6.71 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v6.80 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1368,6 +1368,29 @@ function spo2Night(daily,today,cfg,days=14){
   return {n:ks.length,nLow,medMin:med(mins.slice(-7)),medLow:lows.length?med(lows):null,
     sig:ks.length>=Math.ceil(days/2)&&nLow/ks.length*100>=share?1:0,cut,days};
 }
+
+// ---------- Avisos no celular (AU9 do roadmap do hub, v6.80) ----------
+// A agenda vai em db.push.agenda e a Edge Function "avisos" só a lê e envia (sem conta de domínio lá).
+// Textos neutros, sem nome de droga: aparecem na tela bloqueada e no relógio.
+const AVISOS_PADRAO={sono:{on:false,hora:"22:45"},dose:{on:false,hora:"08:00"},pa:{on:false,hora:"08:00"}};
+const AVISO_DIAS=14;   // itens avulsos para os próximos 14 dias (refeitos a cada gravação)
+// "AAAA-MM-DD" + "HH:MM" na hora local (tz em minutos, ex. −180) → instante em ms
+function avisoEm(dia,hora,tz){const [y,m,d]=dia.split("-").map(Number),[h,mi]=String(hora).split(":").map(Number);return Date.UTC(y,m-1,d,h,mi)-tz*60e3;}
+// cfg = settings.avisos; f = {doses:[dias até a dose de cada droga do ciclo ativo], pa:bool (pressão em casa pendente)}
+// → {tz, itens:[{id,em,titulo,corpo,url,tag}], diarios:[{id,hora,…}]}
+function pushAgenda(cfg,f,hoje,tz){
+  cfg=cfg||{};f=f||{};const itens=[],diarios=[],ok=a=>a&&a.on&&/^\d{2}:\d{2}$/.test(a.hora||"");
+  const dia=n=>{const d=new Date(hoje+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  if(ok(cfg.sono))diarios.push({id:"sono",hora:cfg.sono.hora,titulo:"Hora de desligar",corpo:"Meta de 7 h de sono: luz apagada agora.",url:"./",tag:"sono"});
+  if(ok(cfg.dose)){
+    const por={};(f.doses||[]).forEach(dd=>{if(dd==null||dd<-3||dd>=AVISO_DIAS)return;const n=Math.max(0,dd);(por[n]=por[n]||{n:0,atraso:false}).n++;if(dd<0)por[n].atraso=true;});
+    Object.keys(por).map(Number).sort((a,b)=>a-b).forEach(n=>{const k=dia(n),p=por[n];
+      itens.push({id:"dose:"+k,em:avisoEm(k,cfg.dose.hora,tz),titulo:p.atraso?"Dose atrasada":"Dose prevista hoje",
+        corpo:(p.n>1?p.n+" doses no plano de hoje.":"1 dose no plano de hoje.")+" Toque para abrir a faixa do ciclo.",url:"./",tag:"dose"});});
+  }
+  if(ok(cfg.pa)&&f.pa)[0,1,2].forEach(n=>{const k=dia(n);itens.push({id:"pa:"+k,em:avisoEm(k,cfg.pa.hora,tz),titulo:"Pressão em casa",corpo:"Dia de medir a pressão em casa.",url:"./",tag:"pa"});});
+  return {tz,itens,diarios};
+}
 // catálogo de exames (do script da aplicação do Control)
 const LAB_GROUPS=[["horm","Hormônios"],["sangue","Hematologia, ferro e inflamação"],["lip","Lipídios"],["fig","Fígado e músculo"],
   ["rim","Rim e eletrólitos"],["metab","Metabolismo e vitaminas"],["tir","Tireoide"],["coag","Coagulação"],["cor","Coração e próstata"]];
@@ -1440,13 +1463,13 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaKcal,dietaLogPatch,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,proteinDay,proteinTarget,protoSummary,psaTrend,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaKcal,dietaLogPatch,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v2.66 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v2.70 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -1921,6 +1944,14 @@ function restFrac(rest,now){if(!rest||!rest.end||!rest.total)return 0;return Mat
 // depois do zero o vermelho (estado) é aplicado por quem desenha. Sem passar por violeta/rosa (cores de grupo).
 const REST_ALERTA=.25;
 function restCor(f){return (+f||0)>REST_ALERTA?"#6FA8FF":"#F0B44C";}
+// AU10 (v2.70): avisos por notificação do sistema (espelhada no relógio) — um quando faltam NOTIF_ANTES s, outro no fim.
+// O de "faltam" só sai uma vez por descanso (rest.aviso5), só com o descanso ainda correndo e só se o descanso
+// for maior que o próprio aviso (descanso de 5 s não avisa antes).
+const NOTIF_ANTES=5;
+function restAvisoAntes(rest,now){
+  if(!rest||!rest.end||rest.aviso5||!(rest.total>NOTIF_ANTES))return false;
+  const ms=rest.end-now;return ms>0&&ms<=NOTIF_ANTES*1000;
+}
 // tempo decorrido desde o início do descanso (s); +15 não mexe no início
 function restDecorrido(rest,now){if(!rest||!rest.end)return 0;const ini=rest.ini!=null?rest.ini:rest.end-rest.total*1000;return Math.max(0,(now-ini)/1000);}
 // contorno da cápsula (largura w, altura h, traço s): começa no topo, no meio, e segue no sentido horário
@@ -2644,7 +2675,7 @@ function semanaTreinos(sessoes,now){
   return (sessoes||[]).filter(s=>s.fim&&s.inicio>=ini&&s.inicio<=now).length;
 }
 function trSonoHoje(ctl,now){const n=ctl&&ctl.noites?ctl.noites[dayKey(now)]:null;return n&&n.sono!=null?n.sono:null;}
-;return {BACKUP_A_CADA,BACKUP_NUVEM_DIAS,BACKUP_NUVEM_TREINOS,BODY_BASE,BODY_REG,CALIB_MIN,DAV_COLS,DESAFIOS,DESC_TOL,DOR_LIMITE,DROP_JANELA,E1RM_MAX,E1RM_QUEDA,E1RM_RIR_MAX,ESQUECIDA_H,FAIXAS,MEDALHAS,MESES,NIVEL_PASSO,PAPEIS,PAPEL_PADRAO,PASSO_KG,PLANTAO_SONO_MIN,PRE_REGIOES,PSE_ESPERA_MIN,PSE_JANELA_H,PSE_LBL,RECUP,RECUP_FAIXAS,REST_ALERTA,REST_STOP_X,RIR_ALVO,RIR_MAX,SEMANA_POR_CICLO,STALE_MIN,TAU_CLASSE,TETO_SESSAO,V41_MAP,V41_NOMES,anchorBaseline,anchorTest,anchorTrend,aneisSemana,applyTeste,autoStats,backupDue,backupDueNuvem,blankPre,bodySvg,capPath,checkSession,checkSet,consistencyGrid,csvCell,csvData,csvRows,csvSeries,davRir,dayKey,deloadAtivo,deloadTriggers,desafioDaSemana,desafiosCumpridos,diaAntes,diasDesde,duracaoEsperada,e1rm,e1rmDrop,esquecida,exHistory,exNovidade,exSessions,faixaOf,faltando,fichasDeSessoes,finishTime,firstSet,fmtClock,fracPlan,fracSets,fromDavir,fromV41,gruposSessao,haDiasTxt,hmOf,idxAfterMove,isDropSet,isFamiliar,kgKey,lastPerformance,localTs,lowConfidence,mainKg,medalCtx,medalhasDe,newSession,nextFichaLetter,nextOpenEx,nivelExercicio,parseNum,parseV41Target,passoOf,pendentesArquivo,plantaoTaxa,prAdd,prCheck,prOf,preSignals,principalMuscle,progressSignal,progressoDesafio,psePendente,qualidadeRegistro,recoveryDebt,recoveryObs,recupFaixa,recupTimeline,registroCompleto,restCor,restDecorrido,restFrac,restLeft,restState,retime,retroMes,rirAlvo,rirCalib,rirTips,rirVsAlvo,rirWeight,semanaIni,semanaTreinos,semanasSeguidas,sessionPRs,sessionStats,sessoesPeriodo,slugify,stepNum,stopSignals,suggestSet,syncEstado,tauOf,tauPessoal,testeConduta,tetoNovos,topMuscles,topoNoAlvo,trClone,trCtlExtract,trFcTrigger,trIsObj,trKeyOf,trKeyed,trMerge3,trSame,trSonoHoje,trStable,trSync,trocaOpcoes,volSessoes,volStatus,volumeBy,weeklyLoad};
+;return {BACKUP_A_CADA,BACKUP_NUVEM_DIAS,BACKUP_NUVEM_TREINOS,BODY_BASE,BODY_REG,CALIB_MIN,DAV_COLS,DESAFIOS,DESC_TOL,DOR_LIMITE,DROP_JANELA,E1RM_MAX,E1RM_QUEDA,E1RM_RIR_MAX,ESQUECIDA_H,FAIXAS,MEDALHAS,MESES,NIVEL_PASSO,NOTIF_ANTES,PAPEIS,PAPEL_PADRAO,PASSO_KG,PLANTAO_SONO_MIN,PRE_REGIOES,PSE_ESPERA_MIN,PSE_JANELA_H,PSE_LBL,RECUP,RECUP_FAIXAS,REST_ALERTA,REST_STOP_X,RIR_ALVO,RIR_MAX,SEMANA_POR_CICLO,STALE_MIN,TAU_CLASSE,TETO_SESSAO,V41_MAP,V41_NOMES,anchorBaseline,anchorTest,anchorTrend,aneisSemana,applyTeste,autoStats,backupDue,backupDueNuvem,blankPre,bodySvg,capPath,checkSession,checkSet,consistencyGrid,csvCell,csvData,csvRows,csvSeries,davRir,dayKey,deloadAtivo,deloadTriggers,desafioDaSemana,desafiosCumpridos,diaAntes,diasDesde,duracaoEsperada,e1rm,e1rmDrop,esquecida,exHistory,exNovidade,exSessions,faixaOf,faltando,fichasDeSessoes,finishTime,firstSet,fmtClock,fracPlan,fracSets,fromDavir,fromV41,gruposSessao,haDiasTxt,hmOf,idxAfterMove,isDropSet,isFamiliar,kgKey,lastPerformance,localTs,lowConfidence,mainKg,medalCtx,medalhasDe,newSession,nextFichaLetter,nextOpenEx,nivelExercicio,parseNum,parseV41Target,passoOf,pendentesArquivo,plantaoTaxa,prAdd,prCheck,prOf,preSignals,principalMuscle,progressSignal,progressoDesafio,psePendente,qualidadeRegistro,recoveryDebt,recoveryObs,recupFaixa,recupTimeline,registroCompleto,restAvisoAntes,restCor,restDecorrido,restFrac,restLeft,restState,retime,retroMes,rirAlvo,rirCalib,rirTips,rirVsAlvo,rirWeight,semanaIni,semanaTreinos,semanasSeguidas,sessionPRs,sessionStats,sessoesPeriodo,slugify,stepNum,stopSignals,suggestSet,syncEstado,tauOf,tauPessoal,testeConduta,tetoNovos,topMuscles,topoNoAlvo,trClone,trCtlExtract,trFcTrigger,trIsObj,trKeyOf,trKeyed,trMerge3,trSame,trSonoHoje,trStable,trSync,trocaOpcoes,volSessoes,volStatus,volumeBy,weeklyLoad};
 })();
 </script>
 
@@ -3804,7 +3835,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.11";
+const APP_VERSION="1.13";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
