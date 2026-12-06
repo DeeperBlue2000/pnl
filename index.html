@@ -116,20 +116,23 @@ button.tag{cursor:pointer}button.tag:hover{color:var(--act)}
 .scores .spark{width:72px;height:26px}.scores .score .v{flex-wrap:wrap;row-gap:0}
 .mais{margin-top:6px}
 /* insights */
-.ins{display:grid;grid-template-columns:4px 1fr auto;gap:0 14px;padding:13px 0;border-top:1px solid var(--line)}
+.ins{display:grid;grid-template-columns:4px 1fr auto auto;gap:0 14px;padding:11px 0;border-top:1px solid var(--line)}
+.ins .sp,.ins .r{align-self:center}.ins .sp:empty{width:0}
 .ins:first-child{border-top:0}
 .ins .bar{border-radius:2px;background:var(--faint)}
 .ins.at .bar{background:var(--amber)}.ins.ok .bar{background:var(--green)}.ins.fo .bar{background:var(--red)}.ins.nt .bar{background:var(--s1)}
 .ins .f b{font-weight:600}
 .ins .ev{font-size:var(--fs-2);color:var(--muted);margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 12px}
-.ins .r{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.ins .r{display:flex;align-items:center;gap:6px}
+.ins .ev .conf{margin-left:auto}
 .conf{font-size:var(--fs-1);color:var(--muted);display:flex;align-items:center;gap:3px;white-space:nowrap}
 .conf i{display:inline-block;width:5px;height:10px;border-radius:1px;background:var(--line)}
 .conf i.f{background:var(--muted)}
 /* decisões e mudanças */
 .dec{display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--line);align-items:flex-start}
 .dec:first-of-type{border-top:0}
-.dec .ck{width:20px;height:20px;border:1.5px solid var(--line);border-radius:6px;flex:none;margin-top:1px}
+.dec .ck{width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px;background:var(--faint)}
+.dec .ck.at{background:var(--amber)}.dec .ck.fo{background:var(--red)}.dec .ck.nt{background:var(--s1)}.dec .ck.ok{background:var(--green)}
 .dec .t{font-size:var(--fs-3)}.dec .t small{display:block;color:var(--muted);font-size:var(--fs-2)}
 .chg{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:var(--fs-3);padding:8px 0;border-top:1px solid var(--line)}
 .chg:first-of-type{border-top:0}
@@ -286,12 +289,12 @@ ul.plain li{margin:3px 0}
   .card{padding:14px;border-radius:14px}
   .kpis{grid-template-columns:1fr 1fr}
   .fgrid{grid-template-columns:1fr 1fr}
-  .ins{grid-template-columns:4px 1fr}.ins .r{grid-column:2;flex-direction:row;align-items:center;margin-top:6px}.ins .r .spark{display:none}
+  .ins{grid-template-columns:4px 1fr}.ins .r{grid-column:2;margin-top:6px}.ins .sp{display:none}.ins .ev .conf{margin-left:0}
   .score .why{display:none}
   #toast{bottom:calc(80px + env(safe-area-inset-bottom))}
-  .scores{display:flex!important;overflow-x:auto;gap:8px!important;scrollbar-width:none;scroll-snap-type:x mandatory}
-  .scores::-webkit-scrollbar{display:none}
-  .scores>.card{flex:none;width:148px;grid-column:auto!important;padding:10px 12px;scroll-snap-align:start}
+  .scores{grid-template-columns:1fr!important;gap:6px!important}
+  .scores>.card{display:grid;grid-template-columns:1fr auto 96px;align-items:center;gap:10px;padding:8px 12px}
+  .scores .score .v b{font-size:24px}.scores .score>div:nth-child(3){justify-self:end}
   .scores .spark{display:none}
   .vb{grid-template-columns:110px 1fr 38px}
   /* F9.1: alvos de toque ≥ 44 px no celular */
@@ -330,7 +333,7 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.01</div>
+<div id="verFooter" hidden>Painel · v1.02</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
@@ -3275,8 +3278,8 @@ function pnPlacarSono(sn){
   const partes=[],lin=(x,a,b)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
   if(sn.media7!=null&&sn.n7>=3)partes.push({nome:"Duração (7 d)",pts:40*lin(sn.media7,5,7),max:40,txt:pnF(sn.media7,1)+" h por noite"});
   if(sn.sdDeitar!=null)partes.push({nome:"Regularidade",pts:20*(1-lin(sn.sdDeitar,30,90)),max:20,txt:"horário de deitar ± "+pnF(sn.sdDeitar,0)+" min"});
-  if(sn.hrv.z!=null)partes.push({nome:"HRV",pts:20*lin(sn.hrv.z,-2,-0.5),max:20,txt:"z "+pnF(sn.hrv.z,1,true)});
-  if(sn.fc.z!=null)partes.push({nome:"FC mínima",pts:20*(1-lin(sn.fc.z,0.5,2)),max:20,txt:"z "+pnF(sn.fc.z,1,true)});
+  if(sn.hrv.z!=null)partes.push({nome:"HRV",pts:20*lin(sn.hrv.z,-2,-0.5),max:20,txt:pnF(sn.hrv.avg7,0)+" ms (base "+pnF(sn.hrv.base,0)+", z "+pnF(sn.hrv.z,1,true)+")"});
+  if(sn.fc.z!=null)partes.push({nome:"FC mínima",pts:20*(1-lin(sn.fc.z,0.5,2)),max:20,txt:pnF(sn.fc.avg7,0)+" bpm (base "+pnF(sn.fc.base,0)+", z "+pnF(sn.fc.z,1,true)+")"});
   const max=partes.reduce((a,x)=>a+x.max,0);if(!max)return null;
   const v=Math.round(partes.reduce((a,x)=>a+x.pts,0)/max*100);
   return {v,estado:v>=75?"ok":v>=50?"at":"fo",partes};
@@ -3714,7 +3717,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnSemanasCusto=pnMemo(pnSemanasCusto);
 // Só LÊ control_data e tracker_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.01";
+const APP_VERSION="1.02";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -4001,8 +4004,8 @@ const NIV_COR={fo:"#F07A6A",at:"#F0B44C",nt:"#4F8DEF",ok:"#3FC28A"};
 function insList(list,compact){
   if(!list.length)return `<div class="empty">Nada a dizer com os dados deste período.</div>`;
   return list.map(i=>`<div class="ins ${i.nivel}"><span class="bar" aria-hidden="true"></span><div><div class="f"><span class="sr">${NIVEL_LBL[i.nivel]}: </span>${rich(i.frase)}</div>
-    ${i.ev.length?`<div class="ev">${i.ev.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}</div>
-    ${compact?"":`<div class="r"><button type="button" class="tag" data-v="${i.tela}">${DOM_LBL[i.dom]||""}</button>${spark(i.serie,NIV_COR[i.nivel])}${confHtml(i.conf)}
+    ${i.ev.length||!compact?`<div class="ev">${i.ev.map(x=>`<span>${esc(x)}</span>`).join("")}${compact?"":confHtml(i.conf)}</div>`:""}</div>
+    ${compact?"":`<span class="sp">${spark(i.serie,NIV_COR[i.nivel])}</span><div class="r"><button type="button" class="tag" data-v="${i.tela}">${DOM_LBL[i.dom]||""}</button>
       <button type="button" class="dis" data-dis="${esc(i.id)}" title="Dispensar: volta se piorar ou em ${PN_DISP_DIAS} dias">Dispensar</button></div>`}</div>`).join("");
 }
 // lista com o rodapé "N dispensados"
@@ -4055,7 +4058,7 @@ function viewSemana(){
     <div class="card c8"><h2>O que os dados dizem</h2><div class="cs">Pelo que pede atenção primeiro. Cada um mostra a janela, o tamanho e a confiança.</div>${insBlock(insAll,Date.now(),8)}</div>
     <div class="c4" style="display:flex;flex-direction:column;gap:14px">
       <div class="card"><h2>Decidir esta semana</h2><div class="cs">Temas tirados dos insights. Nada aqui muda os apps.</div>
-        ${dec.length?dec.map(i=>`<div class="dec"><span class="ck" aria-hidden="true"></span><div class="t">${esc(i.tema)}<small>${esc(DOM_LBL[i.dom]||"")}</small></div></div>`).join(""):`<div class="empty" style="padding:12px 0">Nenhum tema pendente.</div>`}</div>
+        ${dec.length?dec.map(i=>`<div class="dec"><span class="ck ${i.nivel}" aria-hidden="true"></span><div class="t">${esc(i.tema)}<small>${esc(DOM_LBL[i.dom]||"")}</small></div></div>`).join(""):`<div class="empty" style="padding:12px 0">Nenhum tema pendente.</div>`}</div>
       <div class="card"><h2>O que mudou</h2><div class="cs">Mudanças do Control, doses, bioimpedâncias e trocas no Tracker${treinos?` · ${treinos} ${treinos===1?"treino":"treinos"} no período`:""}</div>
         ${mud.length?mud.map(m=>`<div class="chg"><span class="num">${esc(m.n)}</span><span>${m.t}</span><small>${m.s}</small></div>`).join(""):`<div class="empty" style="padding:12px 0">Nada mudou neste período.</div>`}</div>
     </div>
@@ -4157,7 +4160,7 @@ function viewSeg(){
     <div class="card c8"><h2>Marcadores</h2><div class="cs">Último exame de cada marcador acompanhado no Control, julgado como lá: meta pessoal (âmbar fora) ou faixa do exame (vermelho fora). Toque numa linha para ver o histórico.</div>${tabela}</div>
     <div class="c4" style="display:flex;flex-direction:column;gap:14px">
       <div class="card"><h2>Levar ao médico</h2><div class="cs">Temas dos insights de segurança</div>
-        ${temas.length?temas.map(i=>`<div class="dec"><span class="ck" aria-hidden="true"></span><div class="t">${esc(i.tema)}</div></div>`).join(""):`<div class="empty" style="padding:12px 0">Nenhum tema pendente.</div>`}</div>
+        ${temas.length?temas.map(i=>`<div class="dec"><span class="ck ${i.nivel}" aria-hidden="true"></span><div class="t">${esc(i.tema)}</div></div>`).join(""):`<div class="empty" style="padding:12px 0">Nenhum tema pendente.</div>`}</div>
       <div class="card"><h2>De onde vem o placar</h2>${pl?`<div class="rows">${pl.partes.map(x=>`<div class="rw"><span>${esc(x.nome)}<small>${esc(x.txt)}</small></span><span class="num">${pnF(x.pts)}/${x.max}</span></div>`).join("")}</div>`:`<div class="empty">Sem exames, pressão ou Hct.</div>`}</div>
     </div>
     <div class="card c12"><div class="ch"><h2>${mk?esc(mk.name):"Histórico"}</h2><span class="sp"></span>${mk?`<span class="tag">${esc(mk.txt||"sem referência")}</span>`:""}</div>
@@ -4288,7 +4291,7 @@ function viewTre(){
       <div class="card"><h2>Gatilhos de deload</h2><div class="cs">Critérios do Guia §9.8, calculados pelo Tracker. O Painel só mostra; a decisão é do personal.</div>
         <div class="rows">${tr.gat.map(g=>`<div class="rw"><span>${esc(g.nome)}</span><span class="state ${!g.disponivel?"nd":g.ativo?"at":"ok"}">${!g.disponivel?"sem dado":g.ativo?"ativo":"não"}</span></div>`).join("")||`<div class="empty">Sem treinos.</div>`}</div></div>
     </div>
-    <div class="card c7"><h2>Volume por músculo</h2><div class="cs">Séries fracionadas nos 7 dias até ${pnFmtDate(pnKey(tRef))} (papel × peso do RIR, como o Tracker). Traço = mínimo da faixa${tr.vol.deload?" (deload: metade)":""}.</div>
+    <div class="card c7"><h2>Volume por músculo</h2><div class="cs">Séries fracionadas nos 7 dias até ${pnFmtDate(pnKey(tRef))} (papel × peso do RIR, como o Tracker). Traço = mínimo da faixa${tr.vol.deload?" (deload: metade)":""}. Mais claros, no fim: músculos sem exercício principal na ficha (fora do placar).</div>
       ${vol.length?`<div class="vbars">${vol.map(x=>`<div class="vb${x.principal?"":" ind"}" title="${esc(x.nome+": "+pnF(x.v,1)+" séries · faixa "+(x.faixa.max!=null?pnF(x.faixa.min,0)+"–"+pnF(x.faixa.max,0):"≥ "+pnF(x.faixa.min,0)))}">
         <span class="vn"><i style="background:${x.cor||COR.muted}"></i>${esc(x.nome)}</span><span class="vt"><span class="vf" style="width:${x.v/vmax*100}%;background:${x.st==="abaixo"?COR.amber:COR.s1}"></span><span class="vm" style="left:${x.faixa.min/vmax*100}%"></span>${x.faixa.max!=null?`<span class="vm" style="left:${x.faixa.max/vmax*100}%"></span>`:""}</span>
         <span class="num vv">${pnF(x.v,1)}</span></div>`).join("")}</div>`:`<div class="empty">Sem séries nos últimos 7 dias.</div>`}</div>
