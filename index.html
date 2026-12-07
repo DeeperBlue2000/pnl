@@ -333,7 +333,7 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.19</div>
+<div id="verFooter" hidden>Painel · v1.20</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
@@ -1521,7 +1521,7 @@ const RETEST_BY_TIER={1:120,2:180,3:365};
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v2.90 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v2.91 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -2718,36 +2718,49 @@ function trFcTrigger(noites,now){
   return {ativo,base,ultimas,falta:faltaBase||faltaJan?{base:faltaBase,janela:faltaJan}:null};
 }
 // sono de hoje para o pré-treino (C3): a noite registrada no Control com a data de hoje
-// E2 (v2.13): mapa do corpo — regiões esquemáticas por músculo do catálogo; frente centrada em x=0, costas em x=140.
-// forma: [vista "f"|"c", "e" cx cy rx ry | "r" x y w h raio, espelha?]
-const BODY_BASE=[["c",0,16,11],["r",-5,25,10,10,3],["r",-24,33,48,68,12],["r",-37,37,11,44,5,1],["r",-39,79,10,40,5,1],["r",-23,97,20,55,8,1],["r",-20,150,14,46,6,1]];
+// E2 (v2.13; desenho novo na v2.91, fonte docs/boneco-muscular.svg): mapa do corpo — frente centrada em x=94, costas em x=282.
+// Cada caminho é o lado esquerdo; o direito é o mesmo espelhado. BODY_BASE[vista] = [[cor, caminho]] (silhueta e detalhes, sem cor de estado);
+// BODY_TOPO[vista] = cabeça (desenhada por último); BODY_REG[músculo] = [[vista "f"|"c", caminho]].
+const BODY_VISTA={f:94,c:282},BODY_NEUTRO="#4B5560",BODY_CABECA="#66717C";
+const BODY_BASE={
+  f:[["#313943","M0 42L15 42C14 52 15 61 24 66L47 75C63 74 72 84 74 100C75 112 72 122 73 130C77 146 79 158 75 173C83 189 83 208 79 224L78 235C82 246 82 255 79 267C77 275 74 280 70 280C67 279 68 273 69 268L69 260C67 266 64 268 62 264C60 260 64 253 64 246L65 235C62 218 56 199 56 184C55 178 58 173 56 166C51 155 47 144 47 133C41 149 36 165 38 182C40 191 45 203 46 216C51 240 49 264 44 284C41 298 39 306 42 319C47 338 43 354 39 369C36 382 35 395 36 400C39 407 47 410 47 415C47 419 35 420 25 420L15 420C10 419 9 415 11 409L14 399C13 386 10 371 9 359C7 342 10 327 12 318C15 305 13 298 11 286C8 270 3 252 2 235L0 216Z"],["#454E59","M15 58C17 65 28 70 38 75C25 72 11 77 3 80L3 66Z"],["#454E59","M45 118C42 131 39 145 36 155C31 166 27 172 22 176L23 161C29 149 27 134 24 122C33 122 40 120 45 118Z"],["#454E59","M22 179C27 171 33 164 36 158C34 171 34 180 37 192C30 189 25 184 22 179Z"],["#66717C","M26 294C31 290 36 294 37 302C39 309 34 317 29 317C24 316 21 308 22 301Z"],["#454E59","M25 321C29 324 33 321 36 316C42 330 42 344 38 357C33 373 31 385 30 398L25 398C26 374 24 351 25 321Z"],["#4F5964","M20 320C23 334 21 352 22 367L21 397L16 397C15 382 11 363 12 347C13 335 16 325 20 320Z"],["#66717C","M66 237L77 237C80 246 80 255 77 265C76 271 73 277 71 277C69 276 71 268 71 261C69 256 67 260 65 264C63 264 66 252 66 246Z"],["#66717C","M15 401C19 398 29 398 34 401C38 409 45 411 45 415C43 418 25 418 16 418C10 418 12 411 15 401Z"],["#454E59","M59 166C62 172 66 171 69 168L72 174C68 171 64 172 60 177Z"]],
+  c:[["#313943","M0 42L15 42C14 52 15 61 24 66L47 75C63 74 72 84 74 100C75 112 72 122 73 130C77 146 79 158 75 173C83 189 83 208 79 224L78 235C82 246 82 255 79 267C77 275 74 280 70 280C67 279 68 273 69 268L69 260C67 266 64 268 62 264C60 260 64 253 64 246L65 235C62 218 56 199 56 184C55 178 58 173 56 166C51 155 47 144 47 133C41 149 36 165 38 182C40 191 45 203 46 216C51 240 49 264 44 284C41 298 39 306 42 319C47 338 43 354 39 369C36 382 35 395 36 400C39 407 47 410 47 415C47 419 35 420 25 420L15 420C10 419 9 415 11 409L14 399C13 386 10 371 9 359C7 342 10 327 12 318C15 305 13 298 11 286C8 270 3 252 2 235L0 216Z"],["#454E59","M15 55C17 62 28 68 38 74C23 70 12 64 3 62L3 55Z"],["#454E59","M35 158C33 165 31 171 28 179L24 197L13 197C19 183 26 169 35 158Z"],["#454E59","M24 369C26 372 30 370 33 366C30 382 30 392 29 398L22 398C22 389 23 378 24 369Z"],["#66717C","M66 237L77 237C80 246 80 255 77 265C76 271 73 277 71 277C69 276 71 268 71 261C69 256 67 260 65 264C63 264 66 252 66 246Z"],["#66717C","M15 401C19 398 29 398 34 401C38 409 45 411 45 415C43 418 25 418 16 418C10 418 12 411 15 401Z"],["#454E59","M59 166C62 172 66 171 69 168L72 174C68 171 64 172 60 177Z"]]
+};
+const BODY_TOPO={"f":"M0 5C13 5 20 14 20 27L20 30C25 28 24 39 20 41C18 49 12 56 5 60Q0 62 -5 60C-12 56 -18 49 -20 41C-24 39 -25 28 -20 30L-20 27C-20 14 -13 5 0 5Z","c":"M0 5C13 5 20 14 20 27L20 30C25 28 24 39 20 41C18 48 16 52 14 55Q0 52 -14 55C-16 52 -18 48 -20 41C-24 39 -25 28 -20 30L-20 27C-20 14 -13 5 0 5Z"};
 const BODY_REG={
-  peito:[["f","r",-21,39,19,19,7,1]],deltoide_anterior:[["f","e",-25,41,6,6,1]],
-  deltoide_medial:[["f","e",-33,43,4.5,7,1],["c","e",-33,43,4.5,7,1]],biceps:[["f","r",-36,50,9,26,4,1]],
-  antebraco:[["f","r",-38,83,8,30,4,1],["c","r",-38,83,8,30,4,1]],abdomen:[["f","r",-10,61,20,36,6]],
-  quadriceps:[["f","r",-21,104,13,44,6,1]],adutores:[["f","r",-8,104,5,30,2.5,1]],
-  trapezio_meio:[["c","r",-12,35,24,20,7]],deltoide_posterior:[["c","e",-25,41,6,6,1]],costas:[["c","r",-23,50,11,30,5,1]],
-  triceps:[["c","r",-36,47,9,29,4,1]],eretores:[["c","r",-6,58,12,38,4]],abdutores:[["c","e",-17,99,6,5,1]],
-  gluteo:[["c","e",-11,109,10,9,1]],isquios:[["c","r",-21,121,14,28,6,1]],panturrilha:[["c","e",-13,167,6,13,1]]
+  peito:[["f","M3 83C11 78 27 77 39 81C47 88 49 98 44 107C39 116 27 120 16 118C7 117 3 113 3 104Z"]],
+  deltoide_anterior:[["f","M43 80C49 77 56 80 60 85C59 96 54 106 49 112C52 100 49 89 43 80Z"]],
+  deltoide_medial:[["f","M61 84C69 87 72 95 71 106C71 113 68 119 64 122C61 117 56 114 52 113C58 104 62 94 61 84Z"],["c","M62 85C69 89 72 97 71 107C71 115 67 119 64 121C60 116 55 113 50 112C56 104 61 94 62 85Z"]],
+  biceps:[["f","M52 118C58 115 64 119 67 128C71 139 71 155 65 166C62 171 57 169 54 161C50 149 49 133 52 118Z"]],
+  antebraco:[["f","M65 176C71 173 75 179 77 190C80 205 77 221 75 233L67 233C65 221 60 205 59 194C58 185 60 179 65 176Z"],["c","M65 176C71 173 75 179 77 190C80 205 77 221 75 233L67 233C65 221 60 205 59 194C58 185 60 179 65 176Z"]],
+  abdomen:[["f","M3 123C10 120 18 121 21 126L20 137C15 140 8 139 3 137Z"],["f","M3 141C9 143 15 142 20 140L19 153C14 157 7 156 3 154Z"],["f","M3 158C9 160 14 159 19 157L18 168C15 175 8 180 3 180Z"],["f","M3 184C10 184 17 179 19 175C19 189 13 201 3 207Z"]],
+  quadriceps:[["f","M26 204C36 204 43 218 44 236C46 255 42 273 37 284C34 290 30 290 27 282C20 264 17 241 18 223C19 214 22 208 26 204Z"],["f","M15 226C14 247 19 271 25 285C26 292 22 298 17 294C12 290 10 279 9 267C9 251 12 235 15 226Z"]],
+  adutores:[["f","M5 224C8 216 13 209 19 205C15 217 12 228 10 241C8 249 7 259 8 269C5 257 3 244 5 224Z"]],
+  trapezio_meio:[["c","M3 62C13 63 23 69 37 75C31 85 26 96 20 106C13 117 8 126 3 130Z"]],
+  deltoide_posterior:[["c","M40 78C47 76 54 78 60 85C58 96 53 105 46 111C40 107 35 102 31 96C34 89 37 83 40 78Z"]],
+  costas:[["c","M30 101C35 108 40 112 46 116C46 128 41 142 35 154C30 165 24 177 16 187C17 166 14 149 8 135C16 122 23 111 30 101Z"]],
+  triceps:[["c","M52 118C58 116 64 120 68 128C72 139 71 154 65 166C62 171 57 169 54 161C50 149 49 132 52 118Z"]],
+  eretores:[["c","M3 135C9 143 13 158 13 173C13 182 11 192 8 200L3 206Z"]],
+  abdutores:[["c","M35 177C41 187 45 198 45 209C41 205 36 201 28 199C27 192 30 182 35 177Z"]],
+  gluteo:[["c","M4 207C10 198 21 198 31 203C40 207 44 215 42 226C40 235 34 240 23 240C13 240 5 235 3 228Z"]],
+  isquios:[["c","M25 243C34 243 41 240 45 235C46 255 42 275 36 288C32 295 29 291 28 284C22 271 20 254 25 243Z"],["c","M8 238C13 242 17 243 21 244C17 257 20 273 25 286C22 292 18 295 15 290C10 281 7 259 8 238Z"]],
+  panturrilha:[["c","M27 302C36 302 41 314 42 330C43 345 38 359 33 365C29 368 26 363 25 354C24 340 23 320 27 302Z"],["c","M23 302C20 317 23 338 22 353C20 365 16 369 13 362C9 350 11 334 14 320C16 311 18 305 23 302Z"]]
 };
 // fill(m) → {cor, op} ou null (sem destaque); nomes: {m: nome} para o <title> de cada região
 function bodySvg(fill,nomes,rotulo){
   const ex=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  const sh=(f,dx,attrs,inner)=>{
-    const out=[],one=(mx)=>{
-      if(f[0]==="c")return `<circle cx="${dx+f[1]}" cy="${f[2]}" r="${f[3]}"${attrs}>${inner}</circle>`;
-      if(f[0]==="e")return `<ellipse cx="${dx+(mx?-f[1]:f[1])}" cy="${f[2]}" rx="${f[3]}" ry="${f[4]}"${attrs}>${inner}</ellipse>`;
-      return `<rect x="${dx+(mx?-(f[1]+f[3]):f[1])}" y="${f[2]}" width="${f[3]}" height="${f[4]}" rx="${f[5]}"${attrs}>${inner}</rect>`;
-    };
-    out.push(one(false));const esp=f[0]==="c"?false:f[0]==="e"?f[5]:f[6];if(esp)out.push(one(true));return out.join("");
+  const pt=(v,d,esp,attrs,inner)=>{
+    const one=mx=>`<path d="${d}" transform="translate(${BODY_VISTA[v]} 0)${mx?" scale(-1 1)":""}"${attrs}>${inner}</path>`;
+    return one(false)+(esp?one(true):"");
   };
-  let h=`<svg class="bsvg" viewBox="-46 0 232 214" role="img" aria-label="${ex(rotulo||"Mapa do corpo")}" xmlns="http://www.w3.org/2000/svg">`;
-  for(const dx of [0,140])h+=BODY_BASE.map(f=>sh(f,dx,' fill="#262C34"',"")).join("");
+  let h=`<svg class="bsvg" viewBox="0 0 376 448" role="img" aria-label="${ex(rotulo||"Mapa do corpo")}" xmlns="http://www.w3.org/2000/svg">`;
+  for(const v in BODY_BASE)h+=BODY_BASE[v].map(([cor,d])=>pt(v,d,true,` fill="${cor}"`,"")).join("");
   for(const m in BODY_REG){
-    const v=fill(m),a=v?` fill="${ex(v.cor)}" fill-opacity="${v.op==null?1:v.op}"`:' fill="#343B45"',t=nomes&&nomes[m]?`<title>${ex(nomes[m])}</title>`:"";
-    for(const r of BODY_REG[m])h+=sh(r.slice(1),r[0]==="f"?0:140,a,t);
+    const c=fill(m),a=c?` fill="${ex(c.cor)}" fill-opacity="${c.op==null?1:c.op}"`:` fill="${BODY_NEUTRO}"`,t=nomes&&nomes[m]?`<title>${ex(nomes[m])}</title>`:"";
+    for(const [v,d] of BODY_REG[m])h+=pt(v,d,true,a,t);
   }
-  return h+'<text x="0" y="210" text-anchor="middle">frente</text><text x="140" y="210" text-anchor="middle">costas</text></svg>';
+  for(const v in BODY_TOPO)h+=pt(v,BODY_TOPO[v],false,` fill="${BODY_CABECA}"`,"");
+  return h+'<text x="94" y="444" text-anchor="middle">frente</text><text x="282" y="444" text-anchor="middle">costas</text></svg>';
 }
 // E3 (v2.14): duração esperada do treino — mediana das últimas 5 sessões da ficha (10–240 min); sem histórico,
 // estimativa pela ficha: cada série ≈ 40 s de execução + o descanso planejado
@@ -2836,7 +2849,7 @@ function plantaoCompara(sessoes,now,papel,dias){
     return {ex:id,pos:r1(a),out:r1(b),dif:Math.round((a/b-1)*1000)/10,n:[ex[id].pos.length,ex[id].out.length]};}).sort((a,b)=>a.dif-b.dif);
   return {pos:lado(g.pos),out:lado(g.out),ex:lista,dif:lista.length?r1(med(lista.map(l=>l.dif))):null};
 }
-;return {AQUEC,BACKUP_A_CADA,BACKUP_NUVEM_DIAS,BACKUP_NUVEM_TREINOS,BODY_BASE,BODY_REG,CALIB_CADA,CALIB_MIN,DAV_COLS,DESAFIOS,DESC_TOL,DISCOS,DOR_LIMITE,DROP_JANELA,E1RM_MAX,E1RM_QUEDA,E1RM_RIR_MAX,ESQUECIDA_H,FAIXAS,LEVE_INTERVALO,MEDALHAS,MESES,NIVEL_PASSO,NOTIF_ANTES,PAPEIS,PAPEL_PADRAO,PASSO_KG,PLANTAO_DIAS,PLANTAO_MIN_EX,PLANTAO_SONO_MIN,PLATO_RECENTE,PLATO_SEMANAS,PRE_REGIOES,PSE_ESPERA_MIN,PSE_JANELA_H,PSE_LBL,RECUP,RECUP_FAIXAS,REST_ALERTA,REST_STOP_X,RIR_ALVO,RIR_MAX,SEMANA_POR_CICLO,STALE_MIN,TAU_CLASSE,TETO_SESSAO,V41_MAP,V41_NOMES,anchorBaseline,anchorTest,anchorTrend,aneisSemana,anilhasLado,applyTeste,aquecimento,autoStats,backupDue,backupDueNuvem,blankPre,bodySvg,calibConvite,capPath,checkSession,checkSet,consistencyGrid,csvCell,csvData,csvRows,csvSeries,davRir,dayKey,deloadAtivo,deloadTriggers,desafioDaSemana,desafiosCumpridos,diaAntes,diasDesde,duracaoEsperada,e1rm,e1rmDrop,esquecida,exHistory,exNovidade,exSessions,faixaOf,faltando,fichasDeSessoes,finishTime,firstSet,fmtClock,fracPlan,fracSets,fromDavir,fromV41,gruposSessao,haDiasTxt,hmOf,idxAfterMove,isDropSet,isFamiliar,kgKey,lastPerformance,localTs,lowConfidence,mainKg,medalCtx,medalhasDe,newSession,nextFichaLetter,nextOpenEx,nivelExercicio,parseNum,parseV41Target,passoOf,pendentesArquivo,plantaoCompara,plantaoTaxa,platoExercicio,posPlantao,prAdd,prCheck,prOf,preSignals,principalMuscle,progressSignal,progressoDesafio,proximoAlvo,psePendente,qualidadeRegistro,recoveryDebt,recoveryObs,recupFaixa,recupTimeline,registroCompleto,restAvisoAntes,restCor,restDecorrido,restFrac,restLeft,restState,retime,retroMes,rirAlvo,rirCalib,rirTips,rirVsAlvo,rirWeight,semanaIni,semanaLeve,semanaTreinos,semanasSeguidas,sessionPRs,sessionStats,sessoesPeriodo,slugify,stepNum,stopSignals,suggestSet,syncEstado,tauOf,tauPessoal,testeConduta,tetoNovos,topMuscles,topoNoAlvo,trClone,trCtlExtract,trFcTrigger,trIsObj,trKeyOf,trKeyed,trMerge3,trSame,trSonoHoje,trStable,trSync,trocaOpcoes,volSessoes,volStatus,volumeBy,weeklyLoad};
+;return {AQUEC,BACKUP_A_CADA,BACKUP_NUVEM_DIAS,BACKUP_NUVEM_TREINOS,BODY_BASE,BODY_CABECA,BODY_NEUTRO,BODY_REG,BODY_TOPO,BODY_VISTA,CALIB_CADA,CALIB_MIN,DAV_COLS,DESAFIOS,DESC_TOL,DISCOS,DOR_LIMITE,DROP_JANELA,E1RM_MAX,E1RM_QUEDA,E1RM_RIR_MAX,ESQUECIDA_H,FAIXAS,LEVE_INTERVALO,MEDALHAS,MESES,NIVEL_PASSO,NOTIF_ANTES,PAPEIS,PAPEL_PADRAO,PASSO_KG,PLANTAO_DIAS,PLANTAO_MIN_EX,PLANTAO_SONO_MIN,PLATO_RECENTE,PLATO_SEMANAS,PRE_REGIOES,PSE_ESPERA_MIN,PSE_JANELA_H,PSE_LBL,RECUP,RECUP_FAIXAS,REST_ALERTA,REST_STOP_X,RIR_ALVO,RIR_MAX,SEMANA_POR_CICLO,STALE_MIN,TAU_CLASSE,TETO_SESSAO,V41_MAP,V41_NOMES,anchorBaseline,anchorTest,anchorTrend,aneisSemana,anilhasLado,applyTeste,aquecimento,autoStats,backupDue,backupDueNuvem,blankPre,bodySvg,calibConvite,capPath,checkSession,checkSet,consistencyGrid,csvCell,csvData,csvRows,csvSeries,davRir,dayKey,deloadAtivo,deloadTriggers,desafioDaSemana,desafiosCumpridos,diaAntes,diasDesde,duracaoEsperada,e1rm,e1rmDrop,esquecida,exHistory,exNovidade,exSessions,faixaOf,faltando,fichasDeSessoes,finishTime,firstSet,fmtClock,fracPlan,fracSets,fromDavir,fromV41,gruposSessao,haDiasTxt,hmOf,idxAfterMove,isDropSet,isFamiliar,kgKey,lastPerformance,localTs,lowConfidence,mainKg,medalCtx,medalhasDe,newSession,nextFichaLetter,nextOpenEx,nivelExercicio,parseNum,parseV41Target,passoOf,pendentesArquivo,plantaoCompara,plantaoTaxa,platoExercicio,posPlantao,prAdd,prCheck,prOf,preSignals,principalMuscle,progressSignal,progressoDesafio,proximoAlvo,psePendente,qualidadeRegistro,recoveryDebt,recoveryObs,recupFaixa,recupTimeline,registroCompleto,restAvisoAntes,restCor,restDecorrido,restFrac,restLeft,restState,retime,retroMes,rirAlvo,rirCalib,rirTips,rirVsAlvo,rirWeight,semanaIni,semanaLeve,semanaTreinos,semanasSeguidas,sessionPRs,sessionStats,sessoesPeriodo,slugify,stepNum,stopSignals,suggestSet,syncEstado,tauOf,tauPessoal,testeConduta,tetoNovos,topMuscles,topoNoAlvo,trClone,trCtlExtract,trFcTrigger,trIsObj,trKeyOf,trKeyed,trMerge3,trSame,trSonoHoje,trStable,trSync,trocaOpcoes,volSessoes,volStatus,volumeBy,weeklyLoad};
 })();
 </script>
 
@@ -3996,7 +4009,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.19";
+const APP_VERSION="1.20";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
