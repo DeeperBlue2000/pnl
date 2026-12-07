@@ -1,11 +1,11 @@
-// Control — service worker (F3.8 do roadmap): o app abre sem rede e as atualizações chegam sozinhas.
+// Painel — service worker (cópia do Control): o app abre sem rede e as atualizações chegam sozinhas.
 // Estratégia:
 //  · index.html (navegação): REDE PRIMEIRO com limite de 3 s, revalidando o cache HTTP (cache:"no-cache") —
 //    online sempre abre a versão mais nova; offline (ou rede lenta) abre a última versão guardada.
 //  · supabase-js (CDN) e Google Fonts: cache primeiro (mudam raramente; garantem o app inteiro offline).
 //  · API/Auth do Supabase: nunca passa pelo cache (dados sempre da rede; o app já é offline-first via localStorage).
 // Este arquivo NÃO precisa mudar a cada versão do app (a versão vive no index.html).
-const CACHE = "control-shell-v1";
+const CACHE = "painel-shell-v1";
 const SHELL = "./index.html";
 const NET_TIMEOUT = 3000;
 
@@ -14,9 +14,9 @@ self.addEventListener("install", e => {
 });
 
 self.addEventListener("activate", e => {
-  // Só apaga caches do próprio Control: o Tracker (deeperblue2000.github.io/treino/) divide a mesma origem e o mesmo Cache Storage.
+  // Só apaga caches do próprio Painel: Control (/op/) e Tracker (/trckz/) dividem a mesma origem e o mesmo Cache Storage.
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.startsWith("control-") && k !== CACHE).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => k.startsWith("painel-") && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -46,24 +46,6 @@ function cacheFirst(req) {
     }
   });
 }
-
-// Avisos no celular (AU9 do hub, v6.80): a Edge Function "avisos" manda {titulo, corpo, url, tag} cifrado;
-// o Android espelha a notificação no relógio. Tocar abre (ou traz para frente) o app.
-self.addEventListener("push", e => {
-  let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { corpo: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || "Control", {
-    body: d.corpo || "", tag: d.tag || "control", renotify: true, data: { url: d.url || "./" }, lang: "pt-BR"
-  }));
-});
-self.addEventListener("notificationclick", e => {
-  e.notification.close();
-  const alvo = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
-    for (const w of ws) if (w.url.startsWith(self.registration.scope) && "focus" in w) return w.focus();
-    return self.clients.openWindow(alvo);
-  }));
-});
 
 self.addEventListener("fetch", e => {
   const req = e.request;
