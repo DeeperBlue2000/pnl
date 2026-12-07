@@ -333,11 +333,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.17</div>
+<div id="verFooter" hidden>Painel · v1.19</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.00 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.02 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -3996,7 +3996,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.17";
+const APP_VERSION="1.19";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
