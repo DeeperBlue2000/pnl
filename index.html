@@ -333,7 +333,7 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.21</div>
+<div id="verFooter" hidden>Painel · v1.22</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
@@ -1562,7 +1562,7 @@ const RETEST_BY_TIER={1:120,2:180,3:365};
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v2.91 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v2.92 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -1641,11 +1641,13 @@ function esquecida(s,now){
 // U8: máquina ocupada — só na sessão em andamento; a ficha não muda
 // índice de cada item depois de mandar o i para o fim (para remapear descanso e cartão aberto)
 function idxAfterMove(k,i,n){return k===i?n-1:k>i?k-1:k;}
-// substitutos do catálogo: mesmo músculo principal, fora os que já estão na sessão; ordem: mesma classe primeiro, depois o nome
-function trocaOpcoes(exId,exercicios,emUso){
+// substitutos do catálogo: mesmo músculo principal, fora os que já estão na sessão; ordem: mesma classe primeiro, depois o nome.
+// Q2 (v2.92): com o (unidades: id → "rep"|"s" das fichas; unidade: a do item hoje), só a mesma unidade — a troca mantém
+// séries, faixa e unidade do plano, então prancha (s) não vira abdominal (rep). Exercício fora das fichas conta como "rep".
+function trocaOpcoes(exId,exercicios,emUso,o){
   const X=exercicios||{},pm=principalMuscle(X[exId]);if(!pm)return [];
-  const cls=X[exId].classe,uso=new Set(emUso||[]);
-  return Object.keys(X).filter(k=>k!==exId&&!uso.has(k)&&principalMuscle(X[k])===pm)
+  const cls=X[exId].classe,uso=new Set(emUso||[]),un=o&&o.unidade,U=(o&&o.unidades)||{};
+  return Object.keys(X).filter(k=>k!==exId&&!uso.has(k)&&principalMuscle(X[k])===pm&&(!un||(U[k]||"rep")===un))
     .sort((a,b)=>(X[a].classe===cls?0:1)-(X[b].classe===cls?0:1)||String(X[a].nome).localeCompare(String(X[b].nome),"pt-BR"));
 }
 // U6: séries que faltam (planejadas − feitas, por exercício) e os exercícios incompletos, na ordem da ficha
@@ -1663,8 +1665,14 @@ function sessionStats(s,now){
     if(d.length>=it.plan.series)exDone++;
     if(it.plan.unidade==="rep")d.forEach(x=>{if(x.kg!=null&&x.reps!=null)vol+=x.kg*x.reps;});
   }
-  const end=s.fim||now,min=Math.max(0,Math.round((end-s.inicio)/60000));
-  return {plan,done,exStarted,exDone,exTotal:s.itens.length,volume:Math.round(vol),min,cargaInterna:s.pse!=null?s.pse*min:null};
+  // Q6 (v2.92): sessão finalizada sem horário real (importada do personal, início = fim) → min null, não 0
+  const end=s.fim||now,min=s.fim&&duracaoMin(s)==null?null:Math.max(0,Math.round((end-s.inicio)/60000));
+  return {plan,done,exStarted,exDone,exTotal:s.itens.length,volume:Math.round(vol),min,cargaInterna:s.pse!=null&&min!=null?s.pse*min:null};
+}
+// Q6: minutos de uma sessão finalizada, ou null quando não há horário real (CSV do personal: início = fim, ao meio-dia).
+function duracaoMin(s){
+  if(!s||!s.fim||!s.inicio||s.origem==="personal"||!(s.fim>s.inicio))return null;
+  return Math.round((s.fim-s.inicio)/60000);
 }
 
 // Hora de término ao finalizar: agora — ou, se a última série foi há mais de STALE_MIN, 1 min depois dela (esqueceu de finalizar).
@@ -1679,9 +1687,14 @@ function finishTime(s,now){
 function restLeft(rest,now){return rest&&rest.end?Math.max(0,Math.ceil((rest.end-now)/1000)):0;}
 
 // Confere uma série antes de marcar: devolve a mensagem de erro ou null.
+// Q4 (v2.92): repetições e segundos inteiros e maiores que zero (0 reps ou 8,5 reps não é série feita); a carga
+// continua podendo ficar vazia (peso corporal) e ter fração (12,5 kg). Vale na sessão e no editor (checkSession).
 function checkSet(kg,reps,unidade){
+  const nm=unidade==="s"?"segundos":"repetições";
   if(reps==null)return unidade==="s"?"Informe os segundos":"Informe as repetições";
-  if(reps<0||reps>(unidade==="s"?3600:200))return "Valor de "+(unidade==="s"?"segundos":"repetições")+" fora do esperado";
+  if(!(reps>0))return "Informe "+nm+" maiores que zero";
+  if(!Number.isInteger(reps))return (unidade==="s"?"Segundos":"Repetições")+" precisam ser número inteiro";
+  if(reps>(unidade==="s"?3600:200))return "Valor de "+nm+" fora do esperado";
   if(kg!=null&&(kg<0||kg>600))return "Carga fora do esperado";
   return null;
 }
@@ -2025,12 +2038,20 @@ function aquecimento(kg,passo,barra){
     if(c<kg&&c>0&&!out.some(x=>x.kg===c))out.push({kg:c,reps:r,pct:Math.round(f*100)});});
   return out;
 }
-// anilhas de cada lado para chegar a kg com a barra (guloso; resto = o que não fecha com as anilhas da lista)
+// anilhas de cada lado para chegar a kg com a barra. Q3 (v2.92): combinação exata com o menor número de anilhas (as
+// maiores primeiro no empate), não mais gulosa — 3 kg por lado = 2 + 1, e não 2,5 com 0,5 faltando. Se não fecha:
+// lado = a montagem mais perto abaixo, resto = o que falta; acima = {lado, sobra} a mais perto acima (se houver).
 function anilhasLado(kg,barra,discos){
   if(!(kg>0)||!(barra>0)||kg<barra)return null;
-  let lado=Math.round((kg-barra)/2*1000)/1000;const out=[];
-  for(const d of discos||DISCOS){while(lado>=d-1e-9){out.push(d);lado=Math.round((lado-d)*1000)/1000;}}
-  return {lado:out,resto:lado};
+  const ds=(discos||DISCOS).map(d=>Math.round(d*100)).filter(d=>d>0).sort((a,b)=>b-a);
+  const alvo=Math.round((kg-barra)/2*100);if(!alvo)return {lado:[],resto:0};
+  const top=alvo+(ds.length?ds[ds.length-1]:0),INF=1e9,n=new Array(top+1).fill(INF);n[0]=0;
+  for(let t=1;t<=top;t++)for(const d of ds)if(d<=t&&n[t-d]+1<n[t])n[t]=n[t-d]+1;
+  const monta=t=>{const out=[];while(t>0){const d=ds.find(d=>d<=t&&n[t-d]===n[t]-1);out.push(d/100);t-=d;}return out;};
+  let ab=alvo;while(ab>0&&n[ab]>=INF)ab--;
+  const out={lado:monta(ab),resto:(alvo-ab)/100};
+  if(out.resto>0){let ac=alvo+1;while(ac<=top&&n[ac]>=INF)ac++;if(ac<=top)out.acima={lado:monta(ac),sobra:(ac-alvo)/100};}
+  return out;
 }
 
 // ---------- AU25 · próximo alvo da dupla progressão (auditoria do hub, v2.80) ----------
@@ -2054,9 +2075,12 @@ function proximoAlvo(exId,sessoes,classe,o){
 }
 
 // ---------- D4 · critério de parada (Guia §9.5) e falha em composto (§9.2, §8.5) ----------
+// Q4 (v2.92): a queda compara a última série com a primeira feita com a MESMA carga — subir a carga e fazer menos
+// reps (30 × 12 → 40 × 8) é mudança deliberada, não queda de desempenho.
 function stopSignals(it,classe){
   const d=it.series.filter(x=>x.ts),out={queda:false,falha:false};
-  if(it.plan.unidade==="rep"&&d.length>=2&&d[0].reps>0){const l=d[d.length-1];out.queda=l.reps!=null&&l.reps<d[0].reps*0.7;}
+  if(it.plan.unidade==="rep"&&d.length>=2){const l=d[d.length-1],f=d.find(x=>x!==l&&x.kg===l.kg);
+    out.queda=!!f&&f.reps>0&&l.reps!=null&&l.reps<f.reps*0.7;}
   out.falha=(classe==="I"||classe==="II")&&d.some(x=>x.rir===0);
   return out;
 }
@@ -2371,6 +2395,7 @@ function firstSet(s,exId){const it=(s.itens||[]).find(i=>i.ex===exId);if(!it)ret
 // Compara as reps da 1ª série do âncora com a da última sessão finalizada da MESMA ficha, com a mesma carga.
 // iguais ou mais → verde · 1–2 a menos → amarelo · ≥3 a menos, ou sono no plantão < 3 h → vermelho.
 // ordemDiferente: os exercícios feitos antes do âncora não são os que vêm antes dele na ficha (a ordem pesa — Nunes 2021).
+const TESTE_AMARELO=2;   // Q1: até 2 reps a menos = amarelo; daí para baixo, vermelho (Guia §9.4). A ajuda lê esta constante.
 function anchorTest(s,ancora,sessoes){
   const it=(s.itens||[]).find(i=>i.ex===ancora),x=firstSet(s,ancora);
   if(!it||!x)return null;
@@ -2384,7 +2409,7 @@ function anchorTest(s,ancora,sessoes){
   }
   const out={ex:ancora,kg:x.kg,reps:x.reps,ref,diff:null,nivel:null,motivo:null,ordemDiferente,sono:sg.sonoPlantao};
   if(ref&&ref.kg===x.kg&&ref.reps!=null&&x.reps!=null){
-    out.diff=x.reps-ref.reps;out.nivel=out.diff>=0?"verde":out.diff>=-2?"amarelo":"vermelho";
+    out.diff=x.reps-ref.reps;out.nivel=out.diff>=0?"verde":out.diff>=-TESTE_AMARELO?"amarelo":"vermelho";
   }else out.motivo=!ref?"sem referência":"carga diferente";
   if(sg.sonoPlantao){out.nivel="vermelho";out.motivo=out.motivo||null;}
   return out;
@@ -2884,13 +2909,14 @@ function plantaoCompara(sessoes,now,papel,dias){
       if(v!=null)(ex[it.ex]=ex[it.ex]||{pos:[],out:[]})[k].push(v);
     }
   }
-  const lado=v=>({n:v.length,pse:r1(med(v.filter(s=>s.pse!=null).map(s=>s.pse))),min:v.length?Math.round(med(v.map(s=>(s.fim-s.inicio)/6e4))):null});
+  // Q6: a duração só com sessões que têm horário real; nMin = quantas entraram (cobertura)
+  const lado=v=>{const mm=v.map(duracaoMin).filter(m=>m!=null);return {n:v.length,pse:r1(med(v.filter(s=>s.pse!=null).map(s=>s.pse))),min:mm.length?Math.round(med(mm)):null,nMin:mm.length};};
   const lista=Object.keys(ex).filter(id=>ex[id].pos.length>=PLANTAO_MIN_EX&&ex[id].out.length>=PLANTAO_MIN_EX).map(id=>{
     const a=med(ex[id].pos),b=med(ex[id].out);
     return {ex:id,pos:r1(a),out:r1(b),dif:Math.round((a/b-1)*1000)/10,n:[ex[id].pos.length,ex[id].out.length]};}).sort((a,b)=>a.dif-b.dif);
   return {pos:lado(g.pos),out:lado(g.out),ex:lista,dif:lista.length?r1(med(lista.map(l=>l.dif))):null};
 }
-;return {AQUEC,BACKUP_A_CADA,BACKUP_NUVEM_DIAS,BACKUP_NUVEM_TREINOS,BODY_BASE,BODY_CABECA,BODY_NEUTRO,BODY_REG,BODY_TOPO,BODY_VISTA,CALIB_CADA,CALIB_MIN,DAV_COLS,DESAFIOS,DESC_TOL,DISCOS,DOR_LIMITE,DROP_JANELA,E1RM_MAX,E1RM_QUEDA,E1RM_RIR_MAX,ESQUECIDA_H,FAIXAS,LEVE_INTERVALO,MEDALHAS,MESES,NIVEL_PASSO,NOTIF_ANTES,PAPEIS,PAPEL_PADRAO,PASSO_KG,PLANTAO_DIAS,PLANTAO_MIN_EX,PLANTAO_SONO_MIN,PLATO_RECENTE,PLATO_SEMANAS,PRE_REGIOES,PSE_ESPERA_MIN,PSE_JANELA_H,PSE_LBL,RECUP,RECUP_FAIXAS,REST_ALERTA,REST_STOP_X,RIR_ALVO,RIR_MAX,SEMANA_POR_CICLO,STALE_MIN,TAU_CLASSE,TETO_SESSAO,V41_MAP,V41_NOMES,anchorBaseline,anchorTest,anchorTrend,aneisSemana,anilhasLado,applyTeste,aquecimento,autoStats,backupDue,backupDueNuvem,blankPre,bodySvg,calibConvite,capPath,checkSession,checkSet,consistencyGrid,csvCell,csvData,csvRows,csvSeries,davRir,dayKey,deloadAtivo,deloadTriggers,desafioDaSemana,desafiosCumpridos,diaAntes,diasDesde,duracaoEsperada,e1rm,e1rmDrop,esquecida,exHistory,exNovidade,exSessions,faixaOf,faltando,fichasDeSessoes,finishTime,firstSet,fmtClock,fracPlan,fracSets,fromDavir,fromV41,gruposSessao,haDiasTxt,hmOf,idxAfterMove,isDropSet,isFamiliar,kgKey,lastPerformance,localTs,lowConfidence,mainKg,medalCtx,medalhasDe,newSession,nextFichaLetter,nextOpenEx,nivelExercicio,parseNum,parseV41Target,passoOf,pendentesArquivo,plantaoCompara,plantaoTaxa,platoExercicio,posPlantao,prAdd,prCheck,prOf,preSignals,principalMuscle,progressSignal,progressoDesafio,proximoAlvo,psePendente,qualidadeRegistro,recoveryDebt,recoveryObs,recupFaixa,recupTimeline,registroCompleto,restAvisoAntes,restCor,restDecorrido,restFrac,restLeft,restState,retime,retroMes,rirAlvo,rirCalib,rirTips,rirVsAlvo,rirWeight,semanaIni,semanaLeve,semanaTreinos,semanasSeguidas,sessionPRs,sessionStats,sessoesPeriodo,slugify,stepNum,stopSignals,suggestSet,syncEstado,tauOf,tauPessoal,testeConduta,tetoNovos,topMuscles,topoNoAlvo,trClone,trCtlExtract,trFcTrigger,trIsObj,trKeyOf,trKeyed,trMerge3,trSame,trSonoHoje,trStable,trSync,trocaOpcoes,volSessoes,volStatus,volumeBy,weeklyLoad};
+;return {AQUEC,BACKUP_A_CADA,BACKUP_NUVEM_DIAS,BACKUP_NUVEM_TREINOS,BODY_BASE,BODY_CABECA,BODY_NEUTRO,BODY_REG,BODY_TOPO,BODY_VISTA,CALIB_CADA,CALIB_MIN,DAV_COLS,DESAFIOS,DESC_TOL,DISCOS,DOR_LIMITE,DROP_JANELA,E1RM_MAX,E1RM_QUEDA,E1RM_RIR_MAX,ESQUECIDA_H,FAIXAS,LEVE_INTERVALO,MEDALHAS,MESES,NIVEL_PASSO,NOTIF_ANTES,PAPEIS,PAPEL_PADRAO,PASSO_KG,PLANTAO_DIAS,PLANTAO_MIN_EX,PLANTAO_SONO_MIN,PLATO_RECENTE,PLATO_SEMANAS,PRE_REGIOES,PSE_ESPERA_MIN,PSE_JANELA_H,PSE_LBL,RECUP,RECUP_FAIXAS,REST_ALERTA,REST_STOP_X,RIR_ALVO,RIR_MAX,SEMANA_POR_CICLO,STALE_MIN,TAU_CLASSE,TESTE_AMARELO,TETO_SESSAO,V41_MAP,V41_NOMES,anchorBaseline,anchorTest,anchorTrend,aneisSemana,anilhasLado,applyTeste,aquecimento,autoStats,backupDue,backupDueNuvem,blankPre,bodySvg,calibConvite,capPath,checkSession,checkSet,consistencyGrid,csvCell,csvData,csvRows,csvSeries,davRir,dayKey,deloadAtivo,deloadTriggers,desafioDaSemana,desafiosCumpridos,diaAntes,diasDesde,duracaoEsperada,duracaoMin,e1rm,e1rmDrop,esquecida,exHistory,exNovidade,exSessions,faixaOf,faltando,fichasDeSessoes,finishTime,firstSet,fmtClock,fracPlan,fracSets,fromDavir,fromV41,gruposSessao,haDiasTxt,hmOf,idxAfterMove,isDropSet,isFamiliar,kgKey,lastPerformance,localTs,lowConfidence,mainKg,medalCtx,medalhasDe,newSession,nextFichaLetter,nextOpenEx,nivelExercicio,parseNum,parseV41Target,passoOf,pendentesArquivo,plantaoCompara,plantaoTaxa,platoExercicio,posPlantao,prAdd,prCheck,prOf,preSignals,principalMuscle,progressSignal,progressoDesafio,proximoAlvo,psePendente,qualidadeRegistro,recoveryDebt,recoveryObs,recupFaixa,recupTimeline,registroCompleto,restAvisoAntes,restCor,restDecorrido,restFrac,restLeft,restState,retime,retroMes,rirAlvo,rirCalib,rirTips,rirVsAlvo,rirWeight,semanaIni,semanaLeve,semanaTreinos,semanasSeguidas,sessionPRs,sessionStats,sessoesPeriodo,slugify,stepNum,stopSignals,suggestSet,syncEstado,tauOf,tauPessoal,testeConduta,tetoNovos,topMuscles,topoNoAlvo,trClone,trCtlExtract,trFcTrigger,trIsObj,trKeyOf,trKeyed,trMerge3,trSame,trSonoHoje,trStable,trSync,trocaOpcoes,volSessoes,volStatus,volumeBy,weeklyLoad};
 })();
 </script>
 
@@ -4050,7 +4076,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.21";
+const APP_VERSION="1.22";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
