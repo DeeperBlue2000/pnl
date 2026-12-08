@@ -333,7 +333,7 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.22</div>
+<div id="verFooter" hidden>Painel · v1.23</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
@@ -1562,7 +1562,7 @@ const RETEST_BY_TIER={1:120,2:180,3:365};
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v2.92 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.00 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -2005,18 +2005,26 @@ function exSessions(exId,sessoes){
   return out.sort((a,b)=>b.s.inicio-a.s.inicio);
 }
 const mainKg=e=>Math.max(0,...e.d.map(x=>x.kg||0));
-// topo da faixa em TODAS as séries prescritas, sem passar do RIR-alvo (RIR menor que o alvo = mais perto da falha que o previsto)
-function topoNoAlvo(e,classe){
-  const p=e.it.plan,alvo=(RIR_ALVO[classe]||[0])[0];
-  return e.d.length>=p.series&&e.d.every(x=>x.reps!=null&&x.reps>=p.reps[1]&&(x.rir==null||x.rir>=alvo));
+// Q8 (v3.00): o RIR mínimo usado pelo chip "↑ Guia" e pela linha "Próximo alvo" vem da mesma regra. o.rirMin = o mínimo do
+// RIR-alvo do DIA (papel da ficha e ajuste do teste, rirAlvo); sem ele, o da classe (RIR_ALVO). o.semAjuda (livre, treinando
+// sozinho) exige o RIR registrado e ≥ 2.
+function rirMinDe(classe,o){
+  o=o||{};const base=o.rirMin!=null?o.rirMin:(RIR_ALVO[classe]||[0])[0];
+  return o.semAjuda?Math.max(2,base):base;
+}
+// topo da faixa em TODAS as séries prescritas com a carga principal, sem passar do RIR-alvo (RIR menor que o alvo = mais
+// perto da falha que o previsto). Q8: só as séries com a carga principal contam (como no proximoAlvo).
+function topoNoAlvo(e,classe,o){
+  const p=e.it.plan,kg=mainKg(e),rm=rirMinDe(classe,o),sa=!!(o&&o.semAjuda),top=e.d.filter(x=>(x.kg||0)===kg);
+  return top.length>=p.series&&top.every(x=>x.reps!=null&&x.reps>=p.reps[1]&&(sa?(x.rir!=null&&x.rir>=rm):(x.rir==null||x.rir>=rm)));
 }
 // "subir": topo no alvo nas 2 últimas sessões → o Guia sugere +2,5–5%. "fadiga": média de reps com a MESMA carga caiu
 // duas vezes seguidas (3 sessões) → não subir carga nem volume; checar sono, déficit e ferro. Senão null (manter).
-function progressSignal(exId,sessoes,classe){
+function progressSignal(exId,sessoes,classe,o){
   const h=exSessions(exId,sessoes);
   if(!h.length||h[0].it.plan.unidade!=="rep")return null;
   const kg=mainKg(h[0]);if(!(kg>0))return null;
-  if(h.length>=2&&kg>=mainKg(h[1])&&topoNoAlvo(h[0],classe)&&topoNoAlvo(h[1],classe))
+  if(h.length>=2&&kg>=mainKg(h[1])&&topoNoAlvo(h[0],classe,o)&&topoNoAlvo(h[1],classe,o))
     return {tipo:"subir",kg,de:Math.round(kg*1.025*10)/10,ate:Math.round(kg*1.05*10)/10,datas:[h[1].s.data,h[0].s.data]};
   if(h.length>=3&&mainKg(h[1])===kg&&mainKg(h[2])===kg){
     const m=e=>{const r=e.d.filter(x=>x.kg===kg&&x.reps!=null).map(x=>x.reps);return r.length?r.reduce((a,b)=>a+b,0)/r.length:null;};
@@ -2063,12 +2071,12 @@ function proximoAlvo(exId,sessoes,classe,o){
   o=o||{};const h=exSessions(exId,sessoes);if(!h.length)return null;
   const e=h[0],p=e.it.plan;if(p.unidade!=="rep"||!Array.isArray(p.reps))return null;
   const kg=mainKg(e);if(!(kg>0))return null;
-  const passo=o.passo>0?o.passo:PASSO_KG,base=(RIR_ALVO[classe]||[0])[0],rirMin=o.semAjuda?Math.max(2,base):base;
+  const passo=o.passo>0?o.passo:PASSO_KG,rirMin=rirMinDe(classe,o);
   const top=e.d.filter(x=>x.kg===kg);if(top.length<p.series)return null;
   const noTopo=top.every(x=>x.reps!=null&&x.reps>=p.reps[1]);
   const comFolga=top.every(x=>o.semAjuda?(x.rir!=null&&x.rir>=rirMin):(x.rir==null||x.rir>=rirMin));
   if(noTopo&&comFolga)return {tipo:"carga",kg:Math.round((kg+passo)*100)/100,reps:p.reps[0],de:kg,data:e.s.data,rirMin};
-  if(noTopo)return {tipo:"folga",kg,reps:p.reps[1],de:kg,data:e.s.data,rirMin};
+  if(noTopo)return {tipo:"folga",kg,reps:p.reps[1],de:kg,data:e.s.data,rirMin,semAjuda:!!o.semAjuda};
   const minR=Math.min(...top.map(x=>x.reps==null?0:x.reps));
   if(minR>=p.reps[0])return {tipo:"reps",kg,reps:Math.min(p.reps[1],minR+1),de:kg,data:e.s.data,rirMin};
   return null;
@@ -2136,7 +2144,9 @@ function exHistory(exId,sessoes){
       const v=unid==="rep"?e1rm(x.kg,x.reps,x.rir):null;if(v!=null&&(bv==null||v>bv))bv=v;
       if(!best||(x.kg||0)>(best.kg||0)||((x.kg||0)===(best.kg||0)&&(x.reps||0)>(best.reps||0)))best={kg:x.kg,reps:x.reps,rir:x.rir};
     }
-    return {data:e.s.data,sid:e.s.id,unidade:unid,e1rm:bv,best};
+    // Q13: séries que chegaram à faixa (reps ou segundos ≥ o começo da faixa) e quantas eram prescritas
+    const fx=Array.isArray(e.it.plan.reps)?e.it.plan.reps[0]:null;
+    return {data:e.s.data,sid:e.s.id,unidade:unid,e1rm:bv,best,naFaixa:fx==null?null:e.d.filter(x=>x.reps!=null&&x.reps>=fx).length,nPlan:e.it.plan.series};
   });
   let pr=-1;
   const hasE=pts.some(p=>p.e1rm!=null);
@@ -2431,8 +2441,23 @@ function applyTeste(s,nivel){
     it.plan.series=alvo;
     while(it.series.length>alvo&&!it.series[it.series.length-1].ts)it.series.pop();
   }
-  o.ajuste={nivel,rir3:nivel==="vermelho"||o.ficha==="A"};
+  o.ajuste={nivel,rir3:nivel==="vermelho"||o.ficha==="A",antes:s.itens.map(it=>it.plan.series)};
   return o;
+}
+// Q9 (v3.00): desfaz o ajuste — volta o total de séries de cada exercício ao de antes (ajuste.antes; sem ele, antesPadrao,
+// a ficha) com séries em branco no fim; o feito fica. Devolve uma sessão nova, sem ajuste.
+function desfazTeste(s,antesPadrao){
+  const o=JSON.parse(JSON.stringify(s));if(!o.ajuste)return o;
+  const ant=o.ajuste.antes||antesPadrao||[];
+  o.itens.forEach((it,k)=>{const n=ant[k];if(!(n>it.plan.series))return;it.plan.series=n;
+    while(it.series.length<n)it.series.push({kg:null,reps:null,rir:null,ts:null});});
+  delete o.ajuste;return o;
+}
+// Q9: o teste refeito (depois de corrigir a 1ª série do âncora ou o pré-treino) discorda do ajuste aplicado?
+// → {aplicado, agora}; senão null. Nunca desfaz nada sozinho.
+function testeDiverge(s){
+  if(!s||!s.ajuste)return null;const agora=s.teste?s.teste.nivel||null:null;
+  return agora===s.ajuste.nivel?null:{aplicado:s.ajuste.nivel,agora};
 }
 
 // ---------- P2 · RIR-alvo por classe e papel da ficha (Guia §9.2–9.3) ----------
@@ -2625,13 +2650,16 @@ function csvSeries(sessoes,ctx){
   const REG=["ombro","cotovelo","lombar","joelho","quadril"];
   const cols=["data","hora","sessao","ficha","exercicio","exercicio_id","grupo","musculo_principal","classe","alongado","serie",
     "carga_kg","reps","unidade","rir","auto","e1rm_kg","peso_rir",...Ms.map(m=>"fr_"+m),"recup_inicio_pct",
-    "pse_sessao","minutos_sessao","carga_sessao_ua","personal","teste_ancora","sono_h","plantao","recuperacao_0_10","motivacao_1_5","zona2_min",...REG.map(r=>"dor_"+r)];
+    "pse_sessao","minutos_sessao","carga_sessao_ua","personal","teste_ancora","sono_h","plantao","recuperacao_0_10","motivacao_1_5","zona2_min",...REG.map(r=>"dor_"+r),"desconforto"];
   const lines=[cols.join(";")];
   const fins=(sessoes||[]).filter(s=>s&&s.fim).sort((a,b)=>a.inicio-b.inicio);
   for(const s of fins){
     const st=sessionStats(s,s.fim),p=s.pre||null,d=(p&&p.dor)||{},rec={};
     const tail=[s.pse,st.min,st.cargaInterna,!!s.personal,s.teste&&s.teste.nivel||"",p?p.sono:null,p?!!p.plantao:"",p?p.recup:null,p?p.motiv:null,p?p.z2:null,...REG.map(r=>p?(d[r]||0):null)];
     (s.itens||[]).forEach(it=>{
+      // Q12 (v3.00): desconforto na linha da série em que foi registrado (antes da 1ª série → na 1ª feita)
+      const dc=it.desconf,dcJ=dc?(dc.j!=null&&it.series[dc.j]&&it.series[dc.j].ts?dc.j:it.series.findIndex(y=>y.ts)):-1;
+      const dcTx=dc?[dc.regiao||"sim",dc.lado||"",dc.nota||""].filter(Boolean).join(" · ")+(it.parou?" · encerrado":""):"";
       const ex=X[it.ex],pm=ex?principalMuscle(ex):null,g=pm&&ctx.musculos[pm]?(ctx.grupos||{})[ctx.musculos[pm].grupo]:null;
       if(pm&&rec[pm]==null)rec[pm]=recoveryDebt(pm,fins,s.inicio,X,ctx.params).score;
       it.series.forEach((x,j)=>{
@@ -2639,7 +2667,7 @@ function csvSeries(sessoes,ctx){
         const w=rirWeight(x.rir),rep=it.plan.unidade!=="s";
         const row=[csvData(s.data),hmOf(x.ts),s.id,s.ficha,nome(it.ex),it.ex,g?g.nome:(ex?"":"arquivado"),pm?ctx.musculos[pm].nome:"",ex?ex.classe:"",ex?!!ex.alongado:"",j+1,
           x.kg,x.reps,rep?"rep":"s",x.rir,!!x.auto,rep?e1rm(x.kg,x.reps,x.rir):null,w,
-          ...Ms.map(m=>ex&&ex.musculos&&ex.musculos[m]?ex.musculos[m]*w:null),pm?rec[pm]:null,...tail];
+          ...Ms.map(m=>ex&&ex.musculos&&ex.musculos[m]?ex.musculos[m]*w:null),pm?rec[pm]:null,...tail,j===dcJ?dcTx:""];
         lines.push(row.map(csvCell).join(";"));
       });
     });
@@ -2852,17 +2880,55 @@ function trSonoHoje(ctl,now){const n=ctl&&ctl.noites?ctl.noites[dayKey(now)]:nul
 // feito em média ≥ 1× por semana nesse tempo e a última vez há no máximo PLATO_RECENTE dias (exercício fora da ficha
 // não conta). Empatar com o PR não é subir. Só descreve: não muda carga nem ficha.
 const PLATO_SEMANAS=6,PLATO_RECENTE=14;
+// Q13 (v3.00): sem e1RM elegível na última sessão (reps + RIR acima de 12, como a panturrilha em 20–25, ou exercício em
+// segundos), a leitura passa a ser a melhor série por carga e depois reps (ou segundos): mais reps na mesma carga é evolução.
+// metrica: "e1rm" (v = kg de e1RM) · "reps" ou "seg" (v = {kg, reps}).
 function platoExercicio(exId,sessoes,now,semanas){
   semanas=semanas||PLATO_SEMANAS;
-  const pts=exSessions(exId,sessoes).filter(e=>e.s.inicio<=now&&e.it.plan.unidade==="rep").map(e=>{
+  const hs=exSessions(exId,sessoes).filter(e=>e.s.inicio<=now).reverse();
+  const ePts=hs.filter(e=>e.it.plan.unidade==="rep").map(e=>{
     let v=null;for(const x of e.d){const k=e1rm(x.kg,x.reps,x.rir);if(k!=null&&(v==null||k>v))v=k;}
-    return {t:e.s.inicio,data:e.s.data,v};}).filter(p=>p.v!=null).reverse();
+    return {t:e.s.inicio,data:e.s.data,v};});
+  const ult0=hs[hs.length-1],usaE=ult0&&ult0.it.plan.unidade==="rep"&&ePts.length&&ePts[ePts.length-1].t===ult0.s.inicio&&ePts[ePts.length-1].v!=null;
+  let pts,maior,metrica;
+  if(usaE){metrica="e1rm";pts=ePts.filter(p=>p.v!=null);maior=(a,b)=>a.v>b.v;}
+  else{
+    metrica=ult0&&ult0.it.plan.unidade==="s"?"seg":"reps";
+    pts=hs.filter(e=>e.it.plan.unidade===(metrica==="seg"?"s":"rep")).map(e=>{let b=null;
+      for(const x of e.d){if(x.reps==null)continue;const k=x.kg||0;if(!b||k>b.kg||(k===b.kg&&x.reps>b.reps))b={kg:k,reps:x.reps};}
+      return {t:e.s.inicio,data:e.s.data,v:b};}).filter(p=>p.v);
+    maior=(a,b)=>a.v.kg>b.v.kg||(a.v.kg===b.v.kg&&a.v.reps>b.v.reps);
+  }
   if(pts.length<2)return null;
-  let pr=pts[0];for(const p of pts)if(p.v>pr.v)pr=p;
+  let pr=pts[0];for(const p of pts)if(maior(p,pr))pr=p;
   const ini=now-semanas*7*864e5,janela=pts.filter(p=>p.t>=ini),ult=pts[pts.length-1];
   const plato=pr.t<ini&&janela.length>=semanas&&now-ult.t<=PLATO_RECENTE*864e5;
-  return {plato,pr:{v:pr.v,data:pr.data},semanas:Math.floor((now-pr.t)/(7*864e5)),n:pts.filter(p=>p.t>pr.t).length,
+  return {plato,metrica,pr:{v:pr.v,data:pr.data},semanas:Math.floor((now-pr.t)/(7*864e5)),n:pts.filter(p=>p.t>pr.t).length,
     ultimas:pts.slice(-6).map(p=>({data:p.data,v:p.v}))};
+}
+
+// ---------- Q12 (v3.00) · desconforto na série ----------
+// item.desconf = {j (índice da série; null = antes de qualquer série), regiao, lado ("esq"|"dir"|"ambos"|null), nota, ts}.
+// Lembrete: a última sessão finalizada (antes de `antesDe`) em que o exercício apareceu; se nela houve desconforto, devolve-o.
+function desconfAnterior(exId,sessoes,antesDe){
+  let ult=null;
+  for(const s of sessoes||[]){
+    if(!s||!s.fim||(antesDe!=null&&s.inicio>=antesDe))continue;
+    const it=(s.itens||[]).find(i=>i.ex===exId);if(!it)continue;
+    if(!ult||s.inicio>ult.s.inicio)ult={s,it};
+  }
+  if(!ult||!ult.it.desconf)return null;
+  const d=ult.it.desconf;
+  return {data:ult.s.data,sid:ult.s.id,j:d.j==null?null:d.j,regiao:d.regiao||null,lado:d.lado||null,nota:d.nota||"",parou:!!ult.it.parou};
+}
+// "Encerrar por hoje": tira as séries não feitas e reduz o plano da sessão ao que foi feito; guarda o total antes (parou).
+// Devolve uma cópia do item; o feito fica. Só a sessão muda, nunca a ficha.
+function encerraItem(it){
+  const o=JSON.parse(JSON.stringify(it)),feitas=o.series.filter(x=>x.ts);
+  if(!o.parou)o.parou={series:o.plan.series};
+  if(o.desconf&&o.desconf.j!=null){const k=feitas.indexOf(o.series[o.desconf.j]);o.desconf.j=k>=0?k:null;}
+  o.series=feitas;o.plan.series=feitas.length;
+  return o;
 }
 
 // ---------- T2 · calibração do RIR e semana leve ----------
@@ -2916,7 +2982,7 @@ function plantaoCompara(sessoes,now,papel,dias){
     return {ex:id,pos:r1(a),out:r1(b),dif:Math.round((a/b-1)*1000)/10,n:[ex[id].pos.length,ex[id].out.length]};}).sort((a,b)=>a.dif-b.dif);
   return {pos:lado(g.pos),out:lado(g.out),ex:lista,dif:lista.length?r1(med(lista.map(l=>l.dif))):null};
 }
-;return {AQUEC,BACKUP_A_CADA,BACKUP_NUVEM_DIAS,BACKUP_NUVEM_TREINOS,BODY_BASE,BODY_CABECA,BODY_NEUTRO,BODY_REG,BODY_TOPO,BODY_VISTA,CALIB_CADA,CALIB_MIN,DAV_COLS,DESAFIOS,DESC_TOL,DISCOS,DOR_LIMITE,DROP_JANELA,E1RM_MAX,E1RM_QUEDA,E1RM_RIR_MAX,ESQUECIDA_H,FAIXAS,LEVE_INTERVALO,MEDALHAS,MESES,NIVEL_PASSO,NOTIF_ANTES,PAPEIS,PAPEL_PADRAO,PASSO_KG,PLANTAO_DIAS,PLANTAO_MIN_EX,PLANTAO_SONO_MIN,PLATO_RECENTE,PLATO_SEMANAS,PRE_REGIOES,PSE_ESPERA_MIN,PSE_JANELA_H,PSE_LBL,RECUP,RECUP_FAIXAS,REST_ALERTA,REST_STOP_X,RIR_ALVO,RIR_MAX,SEMANA_POR_CICLO,STALE_MIN,TAU_CLASSE,TESTE_AMARELO,TETO_SESSAO,V41_MAP,V41_NOMES,anchorBaseline,anchorTest,anchorTrend,aneisSemana,anilhasLado,applyTeste,aquecimento,autoStats,backupDue,backupDueNuvem,blankPre,bodySvg,calibConvite,capPath,checkSession,checkSet,consistencyGrid,csvCell,csvData,csvRows,csvSeries,davRir,dayKey,deloadAtivo,deloadTriggers,desafioDaSemana,desafiosCumpridos,diaAntes,diasDesde,duracaoEsperada,duracaoMin,e1rm,e1rmDrop,esquecida,exHistory,exNovidade,exSessions,faixaOf,faltando,fichasDeSessoes,finishTime,firstSet,fmtClock,fracPlan,fracSets,fromDavir,fromV41,gruposSessao,haDiasTxt,hmOf,idxAfterMove,isDropSet,isFamiliar,kgKey,lastPerformance,localTs,lowConfidence,mainKg,medalCtx,medalhasDe,newSession,nextFichaLetter,nextOpenEx,nivelExercicio,parseNum,parseV41Target,passoOf,pendentesArquivo,plantaoCompara,plantaoTaxa,platoExercicio,posPlantao,prAdd,prCheck,prOf,preSignals,principalMuscle,progressSignal,progressoDesafio,proximoAlvo,psePendente,qualidadeRegistro,recoveryDebt,recoveryObs,recupFaixa,recupTimeline,registroCompleto,restAvisoAntes,restCor,restDecorrido,restFrac,restLeft,restState,retime,retroMes,rirAlvo,rirCalib,rirTips,rirVsAlvo,rirWeight,semanaIni,semanaLeve,semanaTreinos,semanasSeguidas,sessionPRs,sessionStats,sessoesPeriodo,slugify,stepNum,stopSignals,suggestSet,syncEstado,tauOf,tauPessoal,testeConduta,tetoNovos,topMuscles,topoNoAlvo,trClone,trCtlExtract,trFcTrigger,trIsObj,trKeyOf,trKeyed,trMerge3,trSame,trSonoHoje,trStable,trSync,trocaOpcoes,volSessoes,volStatus,volumeBy,weeklyLoad};
+;return {AQUEC,BACKUP_A_CADA,BACKUP_NUVEM_DIAS,BACKUP_NUVEM_TREINOS,BODY_BASE,BODY_CABECA,BODY_NEUTRO,BODY_REG,BODY_TOPO,BODY_VISTA,CALIB_CADA,CALIB_MIN,DAV_COLS,DESAFIOS,DESC_TOL,DISCOS,DOR_LIMITE,DROP_JANELA,E1RM_MAX,E1RM_QUEDA,E1RM_RIR_MAX,ESQUECIDA_H,FAIXAS,LEVE_INTERVALO,MEDALHAS,MESES,NIVEL_PASSO,NOTIF_ANTES,PAPEIS,PAPEL_PADRAO,PASSO_KG,PLANTAO_DIAS,PLANTAO_MIN_EX,PLANTAO_SONO_MIN,PLATO_RECENTE,PLATO_SEMANAS,PRE_REGIOES,PSE_ESPERA_MIN,PSE_JANELA_H,PSE_LBL,RECUP,RECUP_FAIXAS,REST_ALERTA,REST_STOP_X,RIR_ALVO,RIR_MAX,SEMANA_POR_CICLO,STALE_MIN,TAU_CLASSE,TESTE_AMARELO,TETO_SESSAO,V41_MAP,V41_NOMES,anchorBaseline,anchorTest,anchorTrend,aneisSemana,anilhasLado,applyTeste,aquecimento,autoStats,backupDue,backupDueNuvem,blankPre,bodySvg,calibConvite,capPath,checkSession,checkSet,consistencyGrid,csvCell,csvData,csvRows,csvSeries,davRir,dayKey,deloadAtivo,deloadTriggers,desafioDaSemana,desafiosCumpridos,desconfAnterior,desfazTeste,diaAntes,diasDesde,duracaoEsperada,duracaoMin,e1rm,e1rmDrop,encerraItem,esquecida,exHistory,exNovidade,exSessions,faixaOf,faltando,fichasDeSessoes,finishTime,firstSet,fmtClock,fracPlan,fracSets,fromDavir,fromV41,gruposSessao,haDiasTxt,hmOf,idxAfterMove,isDropSet,isFamiliar,kgKey,lastPerformance,localTs,lowConfidence,mainKg,medalCtx,medalhasDe,newSession,nextFichaLetter,nextOpenEx,nivelExercicio,parseNum,parseV41Target,passoOf,pendentesArquivo,plantaoCompara,plantaoTaxa,platoExercicio,posPlantao,prAdd,prCheck,prOf,preSignals,principalMuscle,progressSignal,progressoDesafio,proximoAlvo,psePendente,qualidadeRegistro,recoveryDebt,recoveryObs,recupFaixa,recupTimeline,registroCompleto,restAvisoAntes,restCor,restDecorrido,restFrac,restLeft,restState,retime,retroMes,rirAlvo,rirCalib,rirMinDe,rirTips,rirVsAlvo,rirWeight,semanaIni,semanaLeve,semanaTreinos,semanasSeguidas,sessionPRs,sessionStats,sessoesPeriodo,slugify,stepNum,stopSignals,suggestSet,syncEstado,tauOf,tauPessoal,testeConduta,testeDiverge,tetoNovos,topMuscles,topoNoAlvo,trClone,trCtlExtract,trFcTrigger,trIsObj,trKeyOf,trKeyed,trMerge3,trSame,trSonoHoje,trStable,trSync,trocaOpcoes,volSessoes,volStatus,volumeBy,weeklyLoad};
 })();
 </script>
 
@@ -4076,7 +4142,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.22";
+const APP_VERSION="1.23";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
