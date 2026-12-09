@@ -333,11 +333,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.29</div>
+<div id="verFooter" hidden>Painel · v1.42</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.10 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.21 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -804,6 +804,52 @@ function proteinDay(prot,pulseG){
   return {total:v.reduce((a,b)=>a+ +b,0),pulses:v.filter(g=>g>=pulseG).length,n:v.length};
 }
 const proteinTarget=(perKg,kg)=>perKg>0&&kg>0?Math.round(perKg*kg):null;
+// CX-24 (v7.20): a meta de proteína do hub é a do app Dieta. dietaProtCopia monta, de data->metas e data->hist da
+// dieta_data, a cópia guardada em settings.dietaProt = {p, em, hist:[{de, em, p?}]} (só leitura aqui, como o plano).
+function dietaProtCopia(metas,hist){
+  const M=metas&&typeof metas==="object"?metas:{},pos=v=>+v>0?Math.round(+v):null;
+  const h=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.de||"")))
+    .map(x=>{const o={de:x.de,em:+x.em||0};if("p" in x)o.p=pos(x.p);return o;})
+    .sort((a,b)=>a.de<b.de?-1:a.de>b.de?1:a.em-b.em);
+  return {p:pos(M.p),em:+M.em||0,hist:h};
+}
+// Meta de proteína (g) vigente no dia k, pela regra do dtMetasEm do Dieta: hoje e adiante (k >= hoje), a meta atual;
+// dia passado, o último registro do histórico com de <= k que traz p (registro sem p mantém o anterior; p null = sem
+// meta); antes do primeiro registro, sem meta; sem histórico, a meta atual. Sem cópia: null.
+function dietaProtEm(copia,k,hoje){
+  const c=copia&&typeof copia==="object"?copia:null;if(!c)return null;
+  const atual=+c.p>0?+c.p:null,h=Array.isArray(c.hist)?c.hist:[];
+  if((hoje&&k>=hoje)||!h.length)return atual;
+  let p=null;for(const x of h){if(x.de>k)break;if("p" in x)p=+x.p>0?+x.p:null;}
+  return p;
+}
+// CX-16 (v7.20): estado do dia alimentar para julgar a proteína. dl = diet.log[k]. "fechado": o Dieta marcou o dia como
+// completo; "parcial": há registro do Dieta sem o fechamento (não entra na conta de meta); "manual": só anotação feita no
+// Control, de completude desconhecida (fica fora da conta e é contada à parte); null: nada.
+function protDiaEstado(dl){
+  const d=dl&&typeof dl==="object"?dl:{};
+  if(d.dieta&&+d.dieta.n>0)return d.dieta.completo?"fechado":"parcial";
+  return d.prot&&Object.keys(d.prot).length?"manual":null;
+}
+// CX-25 (v7.20): o dia tem anotação alimentar de fato (avaliação do plano, proteína ou pulso marcado, ou registro do
+// Dieta) — o objeto do dia vazio, que sobra quando a refeição importada some, não conta.
+function dietaTemAnot(dl){
+  const d=dl&&typeof dl==="object"?dl:{};
+  return !!(d.status||(d.prot&&Object.keys(d.prot).length)||(d.meals&&Object.values(d.meals).some(Boolean))||(d.dieta&&+d.dieta.n>0));
+}
+// O dia foi fechado na dieta: avaliado no Control (no plano/parcial/fora) ou marcado como completo no Dieta.
+function dietaDiaFechado(dl){const d=dl&&typeof dl==="object"?dl:{};return !!(d.status||(d.dieta&&+d.dieta.n>0&&d.dieta.completo));}
+// CX-17 (v7.20): cronograma de suplementos vigente no dia k. versions = suppVersions [{date, base?, schedule}]: vale a
+// última com date <= k (a base vale desde sempre); dia antes de qualquer versão, a mais antiga; sem versões, o atual.
+function suppScheduleAt(versions,current,k){
+  const vs=(Array.isArray(versions)?versions:[]).filter(v=>v&&Array.isArray(v.schedule)&&typeof v.date==="string")
+    .slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.base?-1:b.base?1:0));
+  if(!vs.length)return Array.isArray(current)?current:[];
+  const ok=vs.filter(v=>v.base||v.date<=k);
+  return (ok.length?ok[ok.length-1]:vs[0]).schedule;
+}
+// ids obrigatórios (não opcionais) de um cronograma
+function suppReqIds(schedule){const s=new Set();(Array.isArray(schedule)?schedule:[]).forEach(b=>(b&&b.items||[]).forEach(it=>{if(it&&!it.optional)s.add(it.id);}));return s;}
 
 // ---------- Linha do dia: regras de distância — N2 (v5.40) ----------
 // times: {id: minutos do dia} (itens de suplemento e refeições "R1".."Rn") · rules: [{a, b:[...], h}]
@@ -1556,13 +1602,13 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaKcal,dietaLogPatch,dietaPlano,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.30 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.31 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -3126,6 +3172,15 @@ async function pnFetch(client,userId,cache){
   }
   return out;
 }
+// CX-19 (v1.41): idade de cada fonte. lidoPor = {control, tracker, dieta: ms da última leitura bem-sucedida};
+// tem = {control, tracker, dieta: há retrato}; erros = fontes que falharam na última tentativa. Uma fonte fica
+// "defasada" quando falhou agora ou foi lida mais de 1 h antes da mais recente. → {max, fontes:[{k, nome, ms, falhou, defasada}]}
+const PN_APP_NOME={control:"Control",tracker:"Tracker",dieta:"Dieta"};
+function pnIdadeFontes(lidoPor,tem,erros,nowMs){
+  const L=lidoPor||{},T=tem||{},E=new Set(erros||[]),ks=["control","tracker","dieta"].filter(k=>T[k]);
+  const max=ks.reduce((m,k)=>Math.max(m,+L[k]||0),0);
+  return {max,fontes:ks.map(k=>{const ms=+L[k]||0,falhou=E.has(k);return {k,nome:PN_APP_NOME[k],ms,falhou,defasada:falhou||max-ms>3600e3};})};
+}
 // Fontes de dados que as telas usam: {id:{nome, app, n, de, ate}}. Datas como "YYYY-MM-DD".
 const PN_FONTES=[
   ["peso","Pesagens","Control"],["bio","Bioimpedância (InBody)","Control"],["exames","Exames","Control"],["pa","Pressão arterial","Control"],
@@ -3137,7 +3192,8 @@ function pnSources(ctl,trk,dta){
   const C=ctl||{},T=trk||{},o={};
   const arr=a=>Array.isArray(a)?a:[];
   const day=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):null;
-  const put=(id,days)=>{const d=days.filter(Boolean).sort();o[id].n=d.length;o[id].de=d[0]||null;o[id].ate=d[d.length-1]||null;};
+  // CX-20 (v1.41): guarda também as datas, para contar o que cai no período (antes só as pontas)
+  const put=(id,days)=>{const d=days.filter(Boolean).sort();o[id].n=d.length;o[id].de=d[0]||null;o[id].ate=d[d.length-1]||null;o[id].dias=d;};
   PN_FONTES.forEach(([id,nome,app])=>o[id]={nome,app,n:0,de:null,ate:null});
   const bio=arr(C.biometrics);
   put("peso",bio.filter(b=>b&&b.weight!=null).map(b=>day(b.date)));
@@ -3152,7 +3208,8 @@ function pnSources(ctl,trk,dta){
   const dk=m=>m&&typeof m==="object"?Object.keys(m).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)):[];
   const daily=C.daily&&typeof C.daily==="object"?C.daily:{};
   put("diario",dk(daily));
-  put("dieta",dk(C.diet&&C.diet.log));
+  const dl=C.diet&&C.diet.log&&typeof C.diet.log==="object"?C.diet.log:{};
+  put("dieta",dk(dl).filter(k=>CTL.dietaTemAnot(dl[k])));   // o dia vazio (refeição importada apagada) não conta
   put("sono",dk(daily).filter(k=>daily[k]&&daily[k].sleepH!=null));
   put("hrv",dk(daily).filter(k=>daily[k]&&daily[k].sleepHrv!=null));
   put("spo2",dk(daily).filter(k=>daily[k]&&daily[k].sleepSpo2!=null));
@@ -3163,8 +3220,9 @@ function pnSources(ctl,trk,dta){
   const dd=pnDietaDias(dta);put("dietaApp",dd.map(d=>d.k));put("dietaComp",dd.filter(d=>d.completo).map(d=>d.k));
   return o;
 }
-// Quantos registros de uma fonte caem no período (datas inclusivas)
-function pnInRange(src,de,ate){return src&&src.n?(src.ate>=de&&src.de<=ate):false;}
+// Quantos registros de uma fonte caem no período (datas inclusivas). CX-20 (v1.41): conta as datas, não compara as
+// pontas do histórico (pesagens em 01/10 e 01/12 não dão "tem" em novembro). Fonte sem `dias` (formato antigo): 0.
+function pnInRange(src,de,ate){return src&&src.n&&Array.isArray(src.dias)?src.dias.filter(k=>k>=de&&k<=ate).length:0;}
 // "agora", "há 5 min", "há 3 h", "há 2 dias"
 function pnAgo(ms,now){
   if(!ms)return "nunca";const m=Math.round((now-ms)/60000);
@@ -3276,18 +3334,21 @@ function pnQualidade(bio,nowMs,dias){
   const estado=a.leanShare==null?"nd":a.leanShare>=0.3?"at":"ok";
   return {...a,de:first,ate:last,dSmm:first.smm!=null&&last.smm!=null?last.smm-first.smm:null,estado,ultima:last};
 }
-// Proteína: g/kg por dia nos `dias` até nowMs (dias sem nada anotado ficam fora). Usa CTL.proteinDay.
-function pnProteina(diet,protCfg,bio,nowMs,dias){
-  const cfg=protCfg||{},meta=cfg.perKg>0?+cfg.perKg:2.0,pulse=cfg.pulseG>0?+cfg.pulseG:30,log=diet&&diet.log||{};
-  const pes=pnPesagens(bio,nowMs),out=[];const hoje=pnKey(nowMs);
+// Proteína (CX-16 e CX-24, v1.40): gramas por dia nos `dias` até nowMs, só dos dias FECHADOS no Dieta (dia aberto
+// subestima), contra a meta do Dieta que valia em cada dia (copia = settings.dietaProt do Control, CTL.dietaProtEm).
+// Dias abertos e só anotados no Control (completude desconhecida) ficam fora e são contados. g/kg fica só informativo.
+// → {dias:[{k,g,meta,gkg}], meta (a atual), n (dias fechados com meta), ok, nFech, parcial, manual, media (g)}
+function pnProteina(diet,copia,bio,nowMs,dias,pulseG){
+  const pulse=pulseG>0?+pulseG:30,log=diet&&diet.log||{},pes=pnPesagens(bio,nowMs),out=[],hoje=pnKey(nowMs);let parcial=0,manual=0;
   for(let i=(dias||28)-1;i>=0;i--){
-    const k=pnAddDays(hoje,-i),e=log[k];if(!e||!e.prot)continue;
-    const g=CTL.proteinDay(e.prot,pulse).total;if(!(g>0))continue;
-    const w=pes.filter(p=>p.k<=k).pop()||pes[0];if(!w)continue;
-    out.push({k,g,gkg:g/w.v});
+    const k=pnAddDays(hoje,-i),e=log[k],st=CTL.protDiaEstado(e);
+    if(st==="parcial"){parcial++;continue;}if(st==="manual"){manual++;continue;}if(st!=="fechado")continue;
+    const g=CTL.proteinDay(e.prot||{},pulse).total,w=pes.filter(p=>p.k<=k).pop()||pes[0];
+    out.push({k,g,meta:CTL.dietaProtEm(copia,k,hoje),gkg:w?g/w.v:null});
   }
-  const ok=out.filter(d=>d.gkg>=meta-0.005).length;
-  return {dias:out,meta,n:out.length,ok,media:out.length?out.reduce((a,d)=>a+d.gkg,0)/out.length:null};
+  const av=out.filter(d=>d.meta>0);
+  return {dias:out,meta:CTL.dietaProtEm(copia,hoje,hoje),n:av.length,ok:av.filter(d=>d.g>=d.meta).length,nFech:out.length,parcial,manual,
+    media:out.length?out.reduce((a,d)=>a+d.g,0)/out.length:null};
 }
 // Doses de GLP-1 em degraus: [{de, ate, dose, drug}] (um degrau por dose/droga contínua)
 function pnDegraus(glp,nowMs){
@@ -3321,7 +3382,7 @@ function pnPlacarComp(p,q,pr){
 function pnComp(ctl,nowMs){
   const C=ctl||{},S=C.settings||{};
   const peso=pnPeso(C.biometrics,nowMs,S.goals),qual=pnQualidade(C.biometrics,nowMs,120);
-  const prot=pnProteina(C.diet,S.protein,C.biometrics,nowMs,28),degraus=pnDegraus(C.glp1,nowMs);
+  const prot=pnProteina(C.diet,S.dietaProt,C.biometrics,nowMs,28,(S.protein||{}).pulseG),degraus=pnDegraus(C.glp1,nowMs);
   return {peso,qual,prot,degraus,proj:pnProjecao(peso,nowMs),placar:pnPlacarComp(peso,qual&&!qual.so1?qual:null,prot),
     prazo:S.goals&&S.goals.deadline||null};
 }
@@ -3358,9 +3419,9 @@ function pnInsightsComp(cp,nowMs){
     if(dias>60)out.push({id:"I2b",dom:"comp",nivel:"nt",conf:3,tela:"comp",frase:"Última bioimpedância há *"+dias+" dias*.",ev:[pnFmtDate(q.ate.k)],tema:"Bioimpedância: a última tem "+dias+" dias"});
   }
   if(pr.n>=7){
-    const ev=[pr.n+" dias anotados em 28","média "+pnF(pr.media,2)+" g/kg"],fr=pr.ok/pr.n;
-    out.push(fr>=0.8?{id:"I3",dom:"comp",nivel:"ok",conf:pr.n>=20?3:2,tela:"comp",frase:"*Proteína na meta* ("+pnF(pr.meta,1)+" g/kg) em "+pr.ok+" de "+pr.n+" dias.",ev}
-      :{id:"I3",dom:"comp",nivel:"at",conf:pr.n>=20?3:2,tela:"comp",frase:"Proteína *abaixo de "+pnF(pr.meta,1)+" g/kg* em "+(pr.n-pr.ok)+" de "+pr.n+" dias."+(q&&q.estado==="at"?" Junto com a perda de massa magra.":""),ev});
+    const ev=[pr.n+" dias fechados no Dieta em 28","média "+pnF(pr.media)+" g"].concat(pr.parcial?[pr.parcial+" dias abertos fora da conta"]:[]),fr=pr.ok/pr.n;
+    out.push(fr>=0.8?{id:"I3",dom:"comp",nivel:"ok",conf:pr.n>=20?3:2,tela:"comp",frase:"*Proteína na meta do Dieta* em "+pr.ok+" de "+pr.n+" dias fechados.",ev}
+      :{id:"I3",dom:"comp",nivel:"at",conf:pr.n>=20?3:2,tela:"comp",frase:"Proteína *abaixo da meta do Dieta* em "+(pr.n-pr.ok)+" de "+pr.n+" dias fechados."+(q&&q.estado==="at"?" Junto com a perda de massa magra.":""),ev});
   }
   // I4: resposta do peso à última mudança de dose de GLP-1 (14 dias antes × depois)
   const ult=cp.degraus.length>1?cp.degraus[cp.degraus.length-1]:null;
@@ -3774,12 +3835,15 @@ const PN_TRILHAS=[["doses","Doses"],["supl","Suplementos"],["dieta","Dieta"],["k
 function pnAdesaoCtx(ctl,nowMs,dta){
   const C=ctl||{},S=C.settings||{},ids=new Set(),items=[];
   (C.suppSchedule||[]).forEach(b=>(b&&b.items||[]).forEach(it=>{items.push(it);if(!it.optional)ids.add(it.id);}));
-  const pes=pnPesagens(C.biometrics,nowMs),w=pes.length?pes[pes.length-1].v:null;
-  const pr=S.protein||{},meta=CTL.proteinTarget(pr.perKg,w),pulse=pr.pulseG>0?pr.pulseG:30;
+  // CX-24 (v1.40): a meta de proteína é a do Dieta, pela cópia que o Control guarda (settings.dietaProt) — a mesma que o
+  // Control e a Composição usam, junto com o "dia fechado" da mesma cópia; sem ela, lida do próprio Dieta
+  const pr=S.protein||{},pulse=pr.pulseG>0?pr.pulseG:30,hoje=pnKey(nowMs),protCopia=S.dietaProt||(dta?CTL.dietaProtCopia(dta.metas,dta.hist):null),meta=CTL.dietaProtEm(protCopia,hoje,hoje);
+  // CX-17 (v1.40): ids obrigatórios do cronograma que valia em cada dia (CTL.suppScheduleAt)
+  const idsMemo={},idsAt=k=>idsMemo[k]||(idsMemo[k]=CTL.suppReqIds(CTL.suppScheduleAt(C.suppVersions,C.suppSchedule,k)));
   const T=C.training||{},pat=T.pattern&&T.pattern.length?T.pattern:CTL.TRAIN_PATTERN_DEF;
   const doseDias=new Set();(C.injections||[]).concat(C.glp1||[]).forEach(i=>{if(i&&i.date)doseDias.add(pnKey(+new Date(i.date)));});
   const dd={};if(dta)pnDietaDias(dta).forEach(d=>{if(d.completo)dd[d.k]=d;});   // I2: só dias completos do app Dieta
-  return {C,ids,items,metaProt:meta,pulse,agua:S.waterTarget||4000,pat,anchor:T.anchor||null,log:T.log||{},doseDias,dta,dd};
+  return {C,ids,idsAt,items,metaProt:meta,protCopia,hoje,pulse,agua:S.waterTarget||4000,pat,anchor:T.anchor||null,log:T.log||{},doseDias,dta,dd};
 }
 const pnIsRest=x=>{const s=(x||"").toLowerCase();return s.slice(0,4)==="desc"||CTL.isPlantao(x);};
 // categoria planejada do dia pela âncora + padrão (como rawPlan do Control; a letra não importa para "no plano")
@@ -3788,11 +3852,13 @@ function pnDia(cx,k){
   const C=cx.C,d=(C.daily||{})[k]||{},dl=((C.diet||{}).log||{})[k],te=cx.log[k];
   const o={};
   o.doses=cx.doseDias.has(k)?1:null;                                                   // só presença (a frequência vem de pnDoses)
-  o.supl=d.supps&&Object.keys(d.supps).length&&cx.ids.size?Math.min(1,Object.keys(d.supps).filter(x=>d.supps[x]&&cx.ids.has(x)).length/cx.ids.size):null;
+  const ids=cx.idsAt?cx.idsAt(k):cx.ids;
+  o.supl=d.supps&&Object.keys(d.supps).length&&ids.size?Math.min(1,Object.keys(d.supps).filter(x=>d.supps[x]&&ids.has(x)).length/ids.size):null;
   o.dieta=dl&&dl.status?(dl.status==="on"||dl.status==="refeed"?1:dl.status==="partial"?0.5:0):null;
   o.kcal=cx.dd&&cx.dd[k]?pnKcalNota(cx.dd[k].kcal,pnKcalMeta(cx.dta,k)):null;
-  const g=dl&&dl.prot&&Object.keys(dl.prot).length?CTL.proteinDay(dl.prot,cx.pulse).total:null;
-  o.prot=g==null||!cx.metaProt?null:g>=cx.metaProt?1:0;
+  // CX-16 (v1.40): só dia fechado no Dieta tem nota de proteína, contra a meta que valia nele (CX-24)
+  const g=CTL.protDiaEstado(dl)==="fechado"?CTL.proteinDay(dl.prot||{},cx.pulse).total:null,mp=g==null?null:CTL.dietaProtEm(cx.protCopia,k,cx.hoje);
+  o.prot=g==null||!mp?null:g>=mp?1:0;
   o.agua=d.water?Math.min(1,d.water/cx.agua):null;
   if(te){const pl=pnPlanoDia(cx,k);o.treino=pl==null?null:((pnIsRest(pl)&&te.type==="rest")||(!pnIsRest(pl)&&te.type==="train"))?1:0;}else o.treino=null;
   o.sono=d.sleepH!=null?(d.sleepH>=7?1:d.sleepH>=6?0.5:0):null;
@@ -3838,10 +3904,11 @@ function pnPlacarAde(ad){
   const partes=[];
   PN_TRILHAS.forEach(([t,nome])=>{
     if(t==="doses"){const ds=ad.doses.filter(x=>x.ativo);if(ds.length){const m=ds.reduce((s,x)=>s+Math.min(100,x.pct),0)/ds.length;partes.push({nome,pts:m,txt:Math.round(m)+"% das doses esperadas (28 d)"});}return;}
-    const r=ad.tr[t].d28;if(r.pct!=null&&r.c>=(t==="supl"?1:5))partes.push({nome,pts:r.pct,txt:r.pct+"% em 28 d"});});
+    const r=ad.tr[t].d28;if(r.pct!=null&&r.c>=(t==="supl"?1:5))partes.push({nome,pts:r.pct,txt:r.pct+"% em 28 d · "+r.c+(r.c===1?" dia avaliado":" dias avaliados")});});
   if(!partes.length)return null;
+  // CX-21 (v1.41): total = trilhas possíveis, para a face do cartão dizer quantas entraram na nota
   const n=partes.length,v=Math.round(partes.reduce((a,x)=>a+x.pts,0)/n);
-  return {v,estado:v>=75?"ok":v>=50?"at":"fo",partes:partes.map(x=>({nome:x.nome,txt:x.txt,pts:x.pts/n,max:100/n}))};
+  return {v,estado:v>=75?"ok":v>=50?"at":"fo",total:PN_TRILHAS.length,partes:partes.map(x=>({nome:x.nome,txt:x.txt,pts:x.pts/n,max:100/n}))};
 }
 // Custo da falha (I17): semanas boas (≥ 80%) × ruins (< 60%) de uma trilha contra um resultado semanal → diferença com IC 95%.
 // sem: [{tr: % da trilha, res: resultado}] · precisa de ≥ 3 semanas em cada grupo.
@@ -3992,17 +4059,20 @@ function pnSimBase(cp,nowMs){
 const pnTira=s=>String(s==null?"":s).replace(/\*/g,"");
 const pnPl=(nome,p)=>nome+": "+(p?p.v+"/100 ("+({ok:"bom",at:"atenção",fo:"fora"}[p.estado]||p.estado)+") — "+p.partes.map(x=>x.nome+" "+x.txt).join("; "):"sem dado");
 // Pacote da semana (texto simples) com o que a tela Semana mostra. dispensados: mapa do documento (os dispensados ficam fora).
-function pnPacoteSemana(ctl,trk,F,est,nowMs,rotulo,disp){
-  const cp=pnComp(ctl,nowMs),sg=pnSeg(ctl,nowMs),tr=trk&&F?pnTreino(trk,ctl,F,nowMs):null,sn=pnSono(ctl,nowMs),ad=pnAdesao(ctl,nowMs);
-  const ins=pnInsights(ctl,trk,nowMs,F,est).filter(i=>!pnDispensado(i,disp||{},nowMs));
-  const L=["PERÍODO: "+rotulo,"","PLACARES (0–100, com as partes que entram na conta):",
+// CX-18 (v1.41): recebe o documento do Dieta (dta), como a tela Semana: adesão, insights e a linha da alimentação
+function pnPacoteSemana(ctl,trk,F,est,nowMs,rotulo,disp,dta){
+  const cp=pnComp(ctl,nowMs),sg=pnSeg(ctl,nowMs),tr=trk&&F?pnTreino(trk,ctl,F,nowMs):null,sn=pnSono(ctl,nowMs),ad=pnAdesao(ctl,nowMs,undefined,dta);
+  const ins=pnInsights(ctl,trk,nowMs,F,est,dta).filter(i=>!pnDispensado(i,disp||{},nowMs)),dt=dta?pnDieta(dta,ctl,nowMs):null;
+  const L=["PERÍODO: "+rotulo,"FONTES: "+[["Control",ctl],["Tracker",trk],["Dieta",dta]].map(([n,x])=>n+(x?" sim":" ausente")).join(" · "),"","PLACARES (0–100, com as partes que entram na conta):",
     "- "+pnPl("Composição",cp.placar),"- "+pnPl("Segurança",sg.placar),"- "+pnPl("Treino",tr&&tr.placar),
     "- "+pnPl("Sono e prontidão",pnPlacarSono(sn)),"- "+pnPl("Adesão",pnPlacarAde(ad)),"",
     "NÚMEROS-CHAVE:"];
   const p=cp.peso;
   if(p.cur!=null)L.push("- Peso de tendência "+pnF(p.cur,1)+" kg; ritmo 28 d "+(p.ratePct!=null?pnF(p.ratePct,2,true)+" %/sem":"—")+(p.meta!=null?"; meta "+pnF(p.meta,1)+" kg":""));
   if(cp.qual&&!cp.qual.so1)L.push("- Bioimpedâncias "+pnFmtDate(cp.qual.de.k)+" → "+pnFmtDate(cp.qual.ate.k)+": %GC "+pnF(cp.qual.de.bf,1)+" → "+pnF(cp.qual.ate.bf,1)+"; gordura "+pnF(cp.qual.dFat,1,true)+" kg; magra "+pnF(cp.qual.dLean,1,true)+" kg");
-  if(cp.prot.n)L.push("- Proteína 28 d: média "+pnF(cp.prot.media,2)+" g/kg; "+cp.prot.ok+" de "+cp.prot.n+" dias na meta de "+pnF(cp.prot.meta,1));
+  if(dt&&dt.c7)L.push("- Calorias 7 d (app Dieta): média "+pnF(dt.kcal7)+" kcal em "+dt.c7+" dias completos de "+dt.n7+" com registro"+(dt.cm7?"; meta média "+pnF(dt.meta7)+" kcal (a vigente em cada dia; atual "+pnF(dt.meta)+")":"")+(dt.naMeta!=null?"; calorias na meta (28 d) "+dt.naMeta+"%":""));
+  else if(dt)L.push("- Calorias 7 d (app Dieta): nenhum dia completo ("+dt.n7+" com registro)");
+  if(cp.prot.n)L.push("- Proteína 28 d (dias fechados no Dieta): média "+pnF(cp.prot.media)+" g/dia; "+cp.prot.ok+" de "+cp.prot.n+" dias na meta do Dieta (atual "+pnF(cp.prot.meta)+" g)");
   if(sg.pa)L.push("- Pressão "+sg.pa.sys+"/"+sg.pa.dia+" ("+sg.pa.cls.lbl+", "+(sg.pa.mode==="avg7"?"média 7 d":"1 leitura")+")");
   if(sg.hct)L.push("- Hematócrito "+pnF(sg.hct.v,1)+"% em "+pnFmtDate(sg.hct.date)+" (teto "+pnF(sg.hct.uln,0)+")");
   if(sn.media7!=null)L.push("- Sono 7 d "+pnF(sn.media7,1)+" h; prontidão "+(sn.hoje?sn.hoje.p.v:"—"));
@@ -4077,7 +4147,7 @@ function pnRelPersonal(ctl,trk,F,nowMs,dias){
   const p=cp.peso,cs=[];
   if(p.cur!=null)cs.push("Peso de tendência "+pnF(p.cur,1)+" kg; ritmo 28 d "+(p.ratePct!=null?pnF(p.ratePct,2,true)+" %/sem":"—"));
   if(cp.qual&&!cp.qual.so1)cs.push("Bioimpedância "+pnFmtDate(cp.qual.ate.k)+": "+pnF(cp.qual.ate.bf,1)+"% GC"+(cp.qual.dSmm!=null?"; músculo esquelético "+pnF(cp.qual.dSmm,1,true)+" kg desde "+pnFmtDate(cp.qual.de.k):""));
-  if(cp.prot.n)cs.push("Proteína: "+cp.prot.ok+" de "+cp.prot.n+" dias na meta (média "+pnF(cp.prot.media,2)+" g/kg)");
+  if(cp.prot.n)cs.push("Proteína: "+cp.prot.ok+" de "+cp.prot.n+" dias fechados na meta (média "+pnF(cp.prot.media)+" g/dia)");
   if(cs.length)S.push({titulo:"Composição e proteína",itens:cs});
   const ss=[];if(sn.media7!=null)ss.push("Sono médio (7 d): "+pnF(sn.media7,1)+" h");if(sn.hoje)ss.push("Prontidão em "+pnFmtDate(sn.hoje.k)+": "+sn.hoje.p.v+"/100");
   const sd=pnSonoDesempenho(C,trk,nowMs);if(sd.dif)ss.push("Noites < 6 h × ≥ 7 h: desempenho "+pnF(sd.dif.d,1,true)+" p.p. (IC 95% "+pnF(sd.dif.ci[0],1)+" a "+pnF(sd.dif.ci[1],1)+"; associação)");
@@ -4185,7 +4255,7 @@ function pnDieta(dta,ctl,nowMs){
   return {dias,ult:dias[dias.length-1].k,n7:w7.length,c7:c7.length,kcal7:med(c7,"kcal"),p7:med(c7,"p"),n28:w28.length,c28:c28.length,kcal28:med(c28,"kcal"),p28:med(c28,"p"),
     cm7:m7.length,kcalM7:med(m7,"kcal"),meta7:med(m7,"meta"),cm28:m28.length,kcalM28:med(m28,"kcal"),meta28:med(m28,"meta"),
     meta:pnKcalMeta(dta,hoje),naMeta:notas.length?Math.round(notas.reduce((s,v)=>s+v,0)/notas.length*100):null,nNotas:notas.length,
-    treino:{n:tr.length,p:med(tr,"p")},outros:{n:ou.length,p:med(ou,"p")},metaProt:ctl?pnAdesaoCtx(ctl,nowMs).metaProt:null};
+    treino:{n:tr.length,p:med(tr,"p")},outros:{n:ou.length,p:med(ou,"p")},metaProt:CTL.dietaProtEm((ctl&&ctl.settings&&ctl.settings.dietaProt)||CTL.dietaProtCopia(dta&&dta.metas,dta&&dta.hist),hoje,hoje)};   // CX-24: a meta do Dieta (cópia do Control, como no pnAdesaoCtx)
 }
 // I21 calorias da semana × meta · I22 proteína nos dias de treino (Control: training.log type "train") × os outros
 function pnInsightsDieta(dt){
@@ -4227,7 +4297,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.29";
+const APP_VERSION="1.42";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -4283,7 +4353,7 @@ const range=()=>pnRange(per.kind,per.off,hojeKey());
 
 // ---------------- dados ----------------
 // estado: {control:{data,ts}|null, tracker:{data,ts}|null, lido:ms, erros:[], user:{id,email}|null}
-let D={control:null,tracker:null,dieta:null,lido:0,erros:[],user:null,cache:false};
+let D={control:null,tracker:null,dieta:null,lido:0,lidoPor:{},tentado:0,erros:[],user:null,cache:false};   // CX-19: lidoPor por app
 let SRC=pnSources(null,null,null);
 const IDB_NAME="painel",IDB_STORE="kv";
 function idb(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error("sem IndexedDB"));const r=indexedDB.open(IDB_NAME,1);
@@ -4311,12 +4381,13 @@ async function refresh(manual){
   if(!u){renderSync();if(manual)toast("Entre com o link de acesso primeiro");return render();}
   _busy=true;renderSync();
   const r=await pnFetch(c,u.id,{control:D.control,tracker:D.tracker,dieta:D.dieta});
-  _busy=false;D.erros=r.erros;
+  _busy=false;D.erros=r.erros;D.tentado=Date.now();
+  PN_TABELAS.forEach(([k])=>{if(!r.erros.includes(k))D.lidoPor={...D.lidoPor,[k]:D.tentado};});   // CX-19: só a fonte que respondeu fica nova
   if(r.erros.length<PN_TABELAS.length){D.lido=Date.now();D.cache=false;}
   const lado=x=>x?{data:x.data,ts:x.ts}:null;
   setData(lado(r.control),lado(r.tracker),lado(r.dieta));
   if((r.control&&r.control.novo)||(r.tracker&&r.tracker.novo)||(r.dieta&&r.dieta.novo)||!r.erros.length)
-    await idbSet("docs",{control:D.control,tracker:D.tracker,dieta:D.dieta,lido:D.lido,user:D.user});
+    await idbSet("docs",{control:D.control,tracker:D.tracker,dieta:D.dieta,lido:D.lido,lidoPor:D.lidoPor,user:D.user});
   renderSync();render();
   if(manual)toast(r.erros.length?"Sem conexão com "+r.erros.map(k=>({control:"o Control",tracker:"o Tracker",dieta:"o Dieta"})[k]).join(" e ")+" — mostrando o último retrato":"Dados atualizados ✓");
   clearTimeout(_refreshT);_refreshT=setTimeout(()=>refresh(false),REFRESH_MS);
@@ -4380,15 +4451,18 @@ function renderHead(){
   $("#perNext").disabled=per.off>=0;
   document.title=v.nome+" · Painel";
 }
+// CX-19 (v1.41): fonte lida há mais tempo que as outras (ou que falhou agora) aparece com a própria idade
+function idadeTxt(now){const I=idadeFontes(),df=I.fontes.filter(f=>f.defasada);
+  return df.length?" · "+df.map(f=>f.nome+(f.falhou?" sem conexão, lido ":" lido ")+pnAgo(f.ms,now)).join(" · "):"";}
+const idadeFontes=()=>pnIdadeFontes(D.lidoPor,{control:!!D.control,tracker:!!D.tracker,dieta:!!D.dieta},D.erros,Date.now());
 function renderSync(){
-  const b=$("#syncBtn"),t=$("#syncTxt");let st="off",txt;
+  const b=$("#syncBtn"),t=$("#syncTxt"),now=Date.now(),tem=D.control||D.tracker||D.dieta;let st="off",txt;
   if(_busy){st="busy";txt="Lendo os apps…";}
   else if(_sbLib==="carregando")txt="Carregando…";
-  else if(_sbLib!=="ok")txt=D.control||D.tracker?"Sem conexão · retrato "+pnAgo(D.lido,Date.now()):"Sem conexão";
-  else if(!D.user)txt=D.control||D.tracker?"Entrar · retrato "+pnAgo(D.lido,Date.now()):"Entrar";
-  else if(D.erros.length)txt="Sem conexão · retrato "+pnAgo(D.lido,Date.now());
-  else{st="ok";txt="Lido "+pnAgo(D.lido,Date.now());}
-  b.dataset.st=st;t.textContent=txt;
+  else if(_sbLib!=="ok")txt=tem?"Sem conexão · retrato "+pnAgo(D.lido,now)+idadeTxt(now):"Sem conexão";
+  else if(!D.user)txt=tem?"Entrar · retrato "+pnAgo(D.lido,now)+idadeTxt(now):"Entrar";
+  else{const it=idadeTxt(now);st=it?"off":"ok";txt="Lido "+pnAgo(idadeFontes().max||D.lido,now)+it;}
+  b.dataset.st=st;t.textContent=txt;b.title="Estado dos dados"+(it2=>it2?": "+it2:"")(idadeFontes().fontes.map(f=>f.nome+" lido "+pnAgo(f.ms,now)).join(", "));
 }
 function goView(id){
   cur=viewOf(id).id;
@@ -4402,7 +4476,7 @@ function goView(id){
 const fonteRow=(id,r)=>{const s=SRC[id];if(!s)return "";
   const per=r&&s.n?pnInRange(s,r.de,r.ate):null;
   return `<tr><td>${esc(s.nome)}</td><td class="hide-m"><span class="app-tag">${s.app}</span></td><td class="n">${fmtN(s.n)}</td><td class="n hide-m">${pnFmtDate(s.de)}</td><td class="n">${pnFmtDate(s.ate)}</td>
-    <td>${!s.n?'<span class="state nd">sem dado</span>':per?'<span class="state ok">tem no período</span>':'<span class="state at">fora do período</span>'}</td></tr>`;};
+    <td>${!s.n?'<span class="state nd">sem dado</span>':per?`<span class="state ok">${fmtN(per)} no período</span>`:'<span class="state at">nenhum no período</span>'}</td></tr>`;};
 const fontesTable=(ids,r)=>`<div style="overflow-x:auto"><table><thead><tr><th>Fonte</th><th class="hide-m">App</th><th class="n">Registros</th><th class="n hide-m">Primeiro</th><th class="n">Último</th><th>No período</th></tr></thead>
   <tbody>${ids.map(id=>fonteRow(id,r)).join("")}</tbody></table></div>`;
 function semDados(){
@@ -4495,13 +4569,13 @@ function chartGlp(id,cp,de,ate){
   return true;
 }
 function chartProt(id,pr){
-  if(!pr.n)return false;
+  if(!pr.nFech)return false;
   mkChart(id,{type:"bar",data:{labels:pr.dias.map(d=>pnFmtDay(d.k)),datasets:[
-    {type:"line",label:"Meta",data:pr.dias.map(()=>pr.meta),borderColor:COR.txt,borderDash:[4,4],borderWidth:1.2,pointRadius:0,pointHoverRadius:0,order:0},
-    {label:"Proteína",data:pr.dias.map(d=>d.gkg),backgroundColor:pr.dias.map(d=>d.gkg>=pr.meta-0.005?"rgba(79,141,239,.85)":COR.amber),borderRadius:3,borderSkipped:"bottom",order:1}]},
+    {type:"line",label:"Meta",data:pr.dias.map(d=>d.meta),stepped:true,borderColor:COR.txt,borderDash:[4,4],borderWidth:1.2,pointRadius:0,pointHoverRadius:0,order:0},
+    {label:"Proteína",data:pr.dias.map(d=>d.g),backgroundColor:pr.dias.map(d=>!(d.meta>0)||d.g>=d.meta?"rgba(79,141,239,.85)":COR.amber),borderRadius:3,borderSkipped:"bottom",order:1}]},
     options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false},ticks:{color:COR.tick,maxTicksLimit:7,maxRotation:0,font:{family:"'IBM Plex Mono',monospace"}}},
-      y:yNum(1,{suggestedMin:1,suggestedMax:Math.max(2.6,pr.meta+0.4)})},
-      plugins:{legend:{display:false},tooltip:{...tipBase,filter:it=>it.dataset.label!=="Meta",callbacks:{label:it=>" "+pnF(it.parsed.y,2)+" g/kg · "+pnF(pr.dias[it.dataIndex].g)+" g"}}}}});
+      y:yNum(0,{suggestedMin:0,suggestedMax:Math.max(...pr.dias.map(d=>d.meta||0),...pr.dias.map(d=>d.g))*1.1})},
+      plugins:{legend:{display:false},tooltip:{...tipBase,filter:it=>it.dataset.label!=="Meta",callbacks:{label:it=>{const d=pr.dias[it.dataIndex];return " "+pnF(d.g)+" g"+(d.meta?" · meta "+pnF(d.meta)+" g":" · sem meta")+(d.gkg!=null?" · "+pnF(d.gkg,2)+" g/kg":"");}}}}}});
   return true;
 }
 
@@ -4528,11 +4602,11 @@ function insBlock(all,nowMs,limite){
 }
 const tRefOf=r=>Math.min(pnNoon(r.ate)+PN_DAY/2-1,Date.now());
 const ctlData=()=>D.control&&D.control.data||null,trkData=()=>D.tracker&&D.tracker.data||null,dtaData=()=>D.dieta&&D.dieta.data||null;
-function placarTile(nome,cor,pl,prev,serie,fase,span){
+function placarTile(nome,cor,pl,prev,serie,fase,span,go){
   const d=pl&&prev?pl.v-prev.v:null;
   return `<div class="card score" style="grid-column:span ${span}"><div class="lab"><span class="dot" style="background:${cor}"></span>${esc(nome)}</div>
     ${pl?`<div class="v"><b>${pl.v}</b>${d==null?"":`<span class="${d>0?"up":d<0?"dn":"eq"}">${d>0?"▲ +"+d:d<0?"▼ "+pnF(d):"= 0"}</span>`}<span style="flex:1"></span>${spark(serie,cor)}</div>
-      <div><span class="state ${pl.estado}">${NIVEL_LBL[pl.estado]}</span></div><div class="why">${esc((x=>x.nome+": "+x.txt)(pl.partes.slice().sort((a,b)=>a.pts/a.max-b.pts/b.max)[0]))}</div>`
+      <div><span class="state ${pl.estado}">${NIVEL_LBL[pl.estado]}</span>${pl.total&&pl.partes.length<pl.total?` <span class="muted" style="font-size:var(--fs-1);white-space:nowrap">${pl.partes.length}/${pl.total} trilhas</span>`:""}</div><div class="why">${esc((x=>x.nome+": "+x.txt)(pl.partes.slice().sort((a,b)=>a.pts/a.max-b.pts/b.max)[0]))}</div>${go?`<button type="button" class="lnk" data-go="${go}" style="min-height:44px">De onde vem a nota</button>`:""}`
       :fase?`<div class="v"><b class="muted">—</b></div><div><span class="state nd">chega na ${fase}</span></div>`
       :`<div class="v"><b class="muted">—</b></div><div><span class="state nd">sem dado</span></div><div class="why">Faltam dados no período</div>`}</div>`;
 }
@@ -4541,7 +4615,7 @@ function placarTile(nome,cor,pl,prev,serie,fase,span){
 // CX-02 (v1.25): sem o Control, as telas mostram o que veio do Dieta e dizem o que depende de cada fonte que falta
 function faltaFontes(c,t){
   if(c)return "";
-  return `<div class="card c12"><h2>Sem dados do Control neste e-mail</h2><div class="cs">O Painel mostra o que veio do app Dieta. Peso, bioimpedância, proteína em g/kg, segurança, sono e a adesão às doses dependem do Control${t?"":"; treino depende do Tracker"}.</div></div>`;
+  return `<div class="card c12"><h2>Sem dados do Control neste e-mail</h2><div class="cs">O Painel mostra o que veio do app Dieta. Peso, bioimpedância, proteína por dia fechado, segurança, sono e a adesão às doses dependem do Control${t?"":"; treino depende do Tracker"}.</div></div>`;
 }
 function viewSemana(){
   const r=range(),c=ctlData(),t=trkData(),tRef=tRefOf(r);
@@ -4566,11 +4640,11 @@ function viewSemana(){
   const okPeso=cp.peso.n0>0;
   return `<div class="g12">${semDados()}${faltaFontes(c,t)}
     <div class="g12 c12 scores" style="gap:inherit">
-      ${placarTile("Composição","var(--s1)",cp.placar,cpPrev.placar,serie,null,3)}
-      ${placarTile("Segurança","var(--s2)",sg.placar,sgPrev.placar,serieS,null,3)}
-      ${placarTile("Treino","var(--s3)",trP,trPrev,serieT,null,2)}
-      ${placarTile("Adesão","var(--s4)",adP,adPrev,serieA,null,2)}
-      ${placarTile("Sono e prontidão","var(--s5)",snP,snPrev,serieN,null,2)}
+      ${placarTile("Composição","var(--s1)",cp.placar,cpPrev.placar,serie,null,3,"comp")}
+      ${placarTile("Segurança","var(--s2)",sg.placar,sgPrev.placar,serieS,null,3,"seg")}
+      ${placarTile("Treino","var(--s3)",trP,trPrev,serieT,null,2,"tre")}
+      ${placarTile("Adesão","var(--s4)",adP,adPrev,serieA,null,2,"ade")}
+      ${placarTile("Sono e prontidão","var(--s5)",snP,snPrev,serieN,null,2,"son")}
     </div>
     <div class="card c8"><h2>O que os dados dizem</h2><div class="cs">Pelo que pede atenção primeiro. Cada um mostra a janela, o tamanho e a confiança.</div>${insBlock(insAll,Date.now(),8)}</div>
     <div class="c4" style="display:flex;flex-direction:column;gap:14px">
@@ -4614,7 +4688,7 @@ function viewComp(){
       <div class="kpi"><div class="k">Ritmo (28 d)</div><div class="v">${p.ratePct!=null?pnF(p.ratePct,2,true):"—"}${p.ratePct!=null?"<small>%/sem</small>":""}</div>${meter||`<div class="d">${esc(p.motivo)}</div>`}</div>
       ${kpi("Gordura (bioimpedância)",last?pnF(last.bf,1):"—","%",q?`<span class="${q.ate.bf-q.de.bf<=0?"up":"dn"}">${pnF(q.ate.bf-q.de.bf,1,true)} p.p.</span> desde ${pnFmtDate(q.de.k)}`:last?pnFmtDate(last.k):"sem bioimpedância")}
       ${kpi("Massa muscular esq.",last&&last.smm!=null?pnF(last.smm,1):"—","kg",q&&q.dSmm!=null?`<span class="${q.dSmm>=0?"up":"eq"}">${pnF(q.dSmm,1,true)} kg</span> desde ${pnFmtDate(q.de.k)}`:"")}
-      ${kpi("Proteína (28 d)",pr.media!=null?pnF(pr.media,2):"—","g/kg",pr.n?`meta ${pnF(pr.meta,1)} · <span class="${pr.ok/pr.n>=0.8?"up":"dn"}">${pr.ok} de ${pr.n} dias</span>`:"sem proteína anotada")}
+      ${kpi("Proteína (28 d)",pr.media!=null?pnF(pr.media):"—","g/dia",pr.n?`meta ${pnF(pr.meta)} g · <span class="${pr.ok/pr.n>=0.8?"up":"dn"}">${pr.ok} de ${pr.n} dias fechados</span>`:pr.nFech?"sem meta de proteína no Dieta":"nenhum dia fechado no Dieta")}
     </div>
     <div class="card c8"><div class="ch"><h2>Peso e projeção até a meta</h2><span class="sp"></span>${ph?`<span class="tag">fase ${esc(ph)}</span>`:""}</div>
       <div class="cs">${cp.proj?"A faixa da projeção abre com o horizonte: quanto mais longe, menos certo.":p.meta==null?"Sem meta de peso no Control: sem projeção.":"Sem projeção: o ritmo atual não leva à meta."}</div>
@@ -4634,8 +4708,8 @@ function viewComp(){
         ${q.dSmm!=null?`<div class="rw"><span>dos quais músculo esquelético</span><span class="num">${pnF(q.dSmm,1,true)} kg</span></div>`:""}</div>
         <div style="margin-top:10px">${q.estado!=="nd"?`<span class="state ${q.estado}">${q.estado==="ok"?"dentro do esperado":"atenção"}</span> `:""}<span class="tag">limite de atenção: 30% magra</span></div>`
       :`<div class="empty">${cp.qual&&cp.qual.so1?"Só uma bioimpedância com %GC.":"Sem bioimpedâncias com %GC."}</div>`}</div>
-    <div class="card c7"><h2>Proteína diária</h2><div class="cs">g/kg por dia, últimos 28 dias, contra a meta de ${pnF(pr.meta,1)} (Control). Dias abaixo em âmbar.</div>
-      ${pr.n?`<div class="chartbox" style="height:190px"><canvas id="chCompProt" role="img" aria-label="Proteína por dia em gramas por quilo"></canvas></div>`:`<div class="empty">Nenhuma proteína anotada na dieta do Control nos últimos 28 dias.</div>`}</div>
+    <div class="card c7"><h2>Proteína diária</h2><div class="cs">Gramas por dia nos dias fechados no Dieta, últimos 28 dias, contra a meta do Dieta que valia em cada dia (linha). Dias abaixo em âmbar.${pr.parcial||pr.manual?" Fora da conta: "+[pr.parcial?pr.parcial+" "+(pr.parcial===1?"dia aberto":"dias abertos"):"",pr.manual?pr.manual+" "+(pr.manual===1?"dia só anotado":"dias só anotados")+" no Control (completude desconhecida)":""].filter(Boolean).join(" · ")+".":""}</div>
+      ${pr.nFech?`<div class="chartbox" style="height:190px"><canvas id="chCompProt" role="img" aria-label="Proteína por dia em gramas"></canvas></div>`:`<div class="empty">Nenhum dia fechado no Dieta nos últimos 28 dias.</div>`}</div>
     ${ingCard(pnDieta(dtaData(),c,tRef),tRef)}
     <div class="card c12"><h2>O que os dados dizem sobre a composição</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
   </div>`;
@@ -4935,9 +5009,10 @@ function drawSon(){
 const HEATC={none:"#2A3038",low:"#8C2F25",mid:"#F0B44C",high:"#3FC28A",alt:"#4F8DEF"};   // = HEAT do Control
 const heatOf=(t,v)=>v==null?HEATC.none:t==="doses"?HEATC.alt:v>=0.85?HEATC.high:v>=0.35?HEATC.mid:HEATC.low;
 function viewAde(){
-  const r=range(),c=ctlData(),t=trkData(),tRef=tRefOf(r);
-  if(!c)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control neste e-mail.</div></div>`}</div>`;
-  const ad=pnAdesao(c,tRef,undefined,dtaData()),pl=pnPlacarAde(ad),T=ad.tr,sems=pnSemanasCusto(c,t,tRef,ad);
+  const r=range(),c0=ctlData(),t=trkData(),tRef=tRefOf(r),dta=dtaData();
+  // CX-21 (v1.41): só com o Dieta a tela mostra a trilha de calorias, em vez de dizer que não há nada
+  if(!c0&&!dta)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control nem do Dieta neste e-mail.</div></div>`}</div>`;
+  const c=c0||{},ad=pnAdesao(c,tRef,undefined,dta),pl=pnPlacarAde(ad),T=ad.tr,sems=pnSemanasCusto(c,t,tRef,ad);
   const insAll=pnInsights(c,t,tRef,FICHAS,PDOC.estoque,dtaData()).filter(i=>i.dom==="ade");
   const pc=x=>x.pct==null?"—":x.pct+"%";
   const dias=ad.dias.slice(-91),MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
@@ -4952,14 +5027,18 @@ function viewAde(){
   const custos=PN_CUSTOS.map(([tr,res,nome,rl,u,dec])=>{const k=pnCusto(sems.map(s=>({tr:s[tr],res:s[res]})));
     return `<div class="rw"><span>${esc(nome)} → ${esc(rl)}<small>${k.dif==null?`precisa de 3 semanas ≥ 80% e 3 < 60% (há ${k.nB} e ${k.nR})`:`${k.nB} × ${k.nR} semanas · IC 95% ${pnF(k.ci[0],dec)} a ${pnF(k.ci[1],dec)} ${u}`}</small></span>
       <span class="num">${k.dif==null?"—":pnF(k.mB,dec,true)+" × "+pnF(k.mR,dec,true)}</span></div>`;}).join("");
-  return `<div class="g12">${semDados()}
+  const comp=PN_TRILHAS.map(([tr,nome])=>{const parte=pl&&pl.partes.find(x=>x.nome===nome),x=tr==="doses"?null:T[tr].d28,
+      dep=tr==="kcal"?"depende do Dieta":"depende do Control";
+    return `<div class="rw"><span>${esc(nome)}<small>${parte?esc(parte.txt):tr==="doses"?(ad.doses.some(d=>d.ativo)?"fora da nota":"sem dose em ciclo · "+dep):x&&x.c?x.c+(x.c===1?" dia avaliado":" dias avaliados")+" em 28 · poucos para a nota":"sem registro em 28 d · "+dep}</small></span><span class="num">${parte?pnF(parte.pts,0)+"/"+pnF(parte.max,0):"—"}</span></div>`;}).join("");
+  return `<div class="g12">${semDados()}${c0?"":`<div class="card c12"><h2>Sem dados do Control neste e-mail</h2><div class="cs">Só a trilha "Calorias (Dieta)" tem dado. Doses, suplementos, dieta no plano, proteína, água, treino no plano e sono dependem do Control.</div></div>`}
     <div class="card c12 kpis">
       ${kpiH("Placar de adesão",pl?String(pl.v):"—","de 100",pl?`<span class="state ${pl.estado}">${NIVEL_LBL[pl.estado]}</span> · ${ad.seq} dias seguidos com registro`:"sem registros")}
       ${kpiH("Suplementos",pc(T.supl.d7),"",`7 d · 30 d ${pnJanela(ad.dias,"supl",pnKey(tRef),30).pct??"—"}%`)}
       ${kpiH("Dieta",pc(T.dieta.d28),"",`4 sem · 12 sem ${pc(T.dieta.d84)}`)}
       ${kpiH("Treino no plano",pc(T.treino.d28),"",`4 sem · 12 sem ${pc(T.treino.d84)}`)}
-      ${kpiH("Proteína",pc(T.prot.d28),"",ad.metaProt?`dias com ≥ ${ad.metaProt} g (28 d)`:"sem meta (peso ou g/kg)")}
+      ${kpiH("Proteína",pc(T.prot.d28),"",ad.metaProt?`dias com ≥ ${ad.metaProt} g (28 d)`:"sem meta de proteína no Dieta")}
     </div>
+    <div class="card c12"><h2>De onde vem o placar</h2><div class="cs">${pl?`Média das trilhas com dado: ${pl.partes.length} de ${pl.total}. Uma trilha entra com ao menos 5 dias avaliados em 28 (suplementos: 1).`:"Nenhuma trilha com dias suficientes em 28 dias."}</div><div class="rows">${comp}</div></div>
     <div class="card c12"><h2>Calendário</h2><div class="cs">Últimos 91 dias, uma linha por hábito. Verde ≥ 85% · âmbar 35–85% · vermelho abaixo · cinza sem registro; doses em azul (dia com aplicação). À direita, 28 dias.</div>
       <div class="cal-wrap"><div class="cal"><div class="crow head"><span class="cn"></span><div class="cc chd">${cab}</div><span class="cp"></span></div>${cal}</div></div></div>
     <div class="card c7"><h2>Por hábito</h2><div class="cs">Mesmas contas do Control: suplementos contam dia sem registro como 0; os outros, só os dias com registro. Δ = 7 dias contra as 4 semanas anteriores.</div>
@@ -5195,8 +5274,8 @@ function iaPrevia(titulo,sistema,texto){
   });
 }
 async function iaResumoSemana(){
-  if(iaOcupado)return;const r=range(),tRef=tRefOf(r),c=ctlData(),t=trkData();if(!c)return;
-  const pacote=pnPacoteSemana(c,t,FICHAS,PDOC.estoque,tRef,(r.titulo?r.titulo+" · ":"")+r.rotulo,PDOC.dispensados);
+  if(iaOcupado)return;const r=range(),tRef=tRefOf(r),c=ctlData(),t=trkData(),dta=dtaData();if(!c&&!dta)return;
+  const pacote=pnPacoteSemana(c,t,FICHAS,PDOC.estoque,tRef,(r.titulo?r.titulo+" · ":"")+r.rotulo,PDOC.dispensados,dta);
   if(!await iaPrevia("Resumo da semana com IA",PN_IA.sistema,pacote))return;
   iaOcupado=true;render();
   try{const o=await iaChamar(PN_IA.sistema,pacote,"medium");lsSet("painel_ia_ultimo",{rotulo:r.rotulo,texto:o.texto,em:Date.now(),modelo:o.modelo,cortado:o.cortado,uso:o.uso});toast("Resumo gerado");}
@@ -5286,12 +5365,12 @@ function viewAju(){
   else if(!D.user)conta=`<div class="cs">Use o <b>mesmo e-mail do Control e do Tracker</b>. O link chega por e-mail; abra-o neste aparelho.</div>
       <div class="field"><label for="sbEmail">E-mail</label><input id="sbEmail" type="email" inputmode="email" autocomplete="email" placeholder="voce@exemplo.com"></div>
       <button type="button" class="btn pri" data-act="link">Enviar link de acesso</button>`;
-  else conta=`<dl class="kv"><dt>Conectado como</dt><dd>${esc(D.user.email||"—")}</dd><dt>Lido</dt><dd>${pnAgo(D.lido,now)}${D.erros.length?" · falhou agora: "+D.erros.join(", "):""}</dd></dl>
+  else conta=`<dl class="kv"><dt>Conectado como</dt><dd>${esc(D.user.email||"—")}</dd><dt>Última tentativa</dt><dd>${D.tentado?pnAgo(D.tentado,now):"—"}${D.erros.length?" · falhou: "+D.erros.map(k=>PN_APP_NOME[k]).join(", "):""}</dd>${idadeFontes().fontes.map(f=>`<dt>${f.nome}</dt><dd>lido ${pnAgo(f.ms,now)}${f.falhou?' · <span class="state at">sem conexão agora</span>':f.defasada?' · <span class="state at">mais antigo que os outros</span>':""}</dd>`).join("")}</dl>
       <div class="row"><button type="button" class="btn" data-act="agora">Ler agora</button><button type="button" class="btn" data-act="sair">Sair</button></div>`;
   return `<div class="g12">
     <div class="card c6"><h2>Conta</h2><div class="cs">Leitura do Control e do Tracker pela nuvem</div>${conta}</div>
     <div class="card c6"><h2>Neste aparelho</h2><div class="cs">Retrato guardado para abrir sem internet</div>
-      <dl class="kv"><dt>Retrato</dt><dd>${D.control||D.tracker?pnAgo(D.lido,now):"nenhum"}</dd><dt>Contas do Control</dt><dd class="num">v${esc(CTL_VER)}</dd><dt>Contas do Tracker</dt><dd class="num">v${esc(TRK_VER)}</dd><dt>Painel</dt><dd class="num">v${APP_VERSION}</dd></dl>
+      <dl class="kv"><dt>Retrato</dt><dd>${D.control||D.tracker||D.dieta?pnAgo(D.lido,now)+(idadeFontes().fontes.some(f=>f.defasada)?" · fontes com idades diferentes (veja ao lado)":""):"nenhum"}</dd><dt>Contas do Control</dt><dd class="num">v${esc(CTL_VER)}</dd><dt>Contas do Tracker</dt><dd class="num">v${esc(TRK_VER)}</dd><dt>Painel</dt><dd class="num">v${APP_VERSION}</dd></dl>
       <div class="row"><button type="button" class="btn" data-act="limpar">Apagar o retrato deste aparelho</button></div></div>
     ${iaCardAju()}
     <div class="card c12"><h2>Insights dispensados</h2><div class="cs">Valem no PC e no celular (tabela própria do Painel). Cada um volta sozinho se piorar ou depois de ${PN_DISP_DIAS} dias.</div>${dispList()}</div>
@@ -5356,7 +5435,7 @@ document.addEventListener("click",async e=>{
   if(act==="todos"){insTodos=!insTodos;render();return;}
   if(act==="agora"){refresh(true);return;}
   if(act==="sair"){const c=sbClient();try{await c.auth.signOut();}catch(err){}D.user=null;renderSync();render();toast("Saiu — o retrato continua neste aparelho");return;}
-  if(act==="limpar"){await idbClear();setData(null,null);D.lido=0;render();renderSync();toast("Retrato apagado deste aparelho");if(D.user)refresh(false);return;}
+  if(act==="limpar"){await idbClear();setData(null,null);D.lido=0;D.lidoPor={};render();renderSync();toast("Retrato apagado deste aparelho");if(D.user)refresh(false);return;}
 });
 document.addEventListener("change",e=>{if(e.target.id==="linMed"){linMedida=e.target.value;drawLin();}if(e.target.id==="relDias"){relDias=+e.target.value;render();}});
 document.addEventListener("keydown",e=>{const r=e.target.closest&&e.target.closest("[data-mk]");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();selMk=r.dataset.mk;render();}});
@@ -5369,7 +5448,7 @@ window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(id&
 (async()=>{
   render();renderSync();
   const c=await idbGet("docs");
-  if(c&&(c.control||c.tracker||c.dieta)){setData(c.control,c.tracker,c.dieta);D.lido=c.lido||0;D.cache=true;render();renderSync();try{performance.mark("painel-retrato");}catch(e){}}
+  if(c&&(c.control||c.tracker||c.dieta)){setData(c.control,c.tracker,c.dieta);D.lido=c.lido||0;D.lidoPor=c.lidoPor||{control:D.lido,tracker:D.lido,dieta:D.lido};D.cache=true;render();renderSync();try{performance.mark("painel-retrato");}catch(e){}}
   loadSbLib();
 })();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("./sw.js").catch(()=>{});
