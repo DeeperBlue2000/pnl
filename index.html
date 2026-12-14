@@ -333,11 +333,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.42</div>
+<div id="verFooter" hidden>Painel · v1.44</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.21 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.22 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -831,6 +831,15 @@ function protDiaEstado(dl){
   if(d.dieta&&+d.dieta.n>0)return d.dieta.completo?"fechado":"parcial";
   return d.prot&&Object.keys(d.prot).length?"manual":null;
 }
+// EV0.9 (CX-16, v7.22): texto da proteína do dia na Linha. "Meta batida" ou "faltaram" só com o dia fechado no Dieta;
+// aberto lá, ou só com registro manual aqui (não se sabe se o dia está completo), mostra o total sem julgar.
+function protJulga(est,total,meta){
+  const g=v=>(Math.round(v*10)/10).toLocaleString("pt-BR",{maximumFractionDigits:1})+" g";
+  if(est==="fechado")return total>=meta?" · dia fechado · meta batida":" · dia fechado · faltaram "+g(meta-total);
+  if(est==="parcial")return " · dia aberto no Dieta: "+g(total)+" até agora";
+  if(est==="manual")return " · "+g(total)+" anotados aqui, sem dia fechado no Dieta";
+  return "";
+}
 // CX-25 (v7.20): o dia tem anotação alimentar de fato (avaliação do plano, proteína ou pulso marcado, ou registro do
 // Dieta) — o objeto do dia vazio, que sobra quando a refeição importada some, não conta.
 function dietaTemAnot(dl){
@@ -1281,9 +1290,12 @@ function dietaLogPatch(log,entries,desde,pulseG,dias){
     if(!Object.keys(src).length)delete d.protSrc;
   }
   for(const k of Object.keys(soma).sort())for(const R of Object.keys(soma[k]).sort()){
-    const g=Math.round(soma[k][R]),d=out[k]||(out[k]={});d.prot=d.prot||{};d.meals=d.meals||{};const src=d.protSrc||{};
+    // EV0.1 (CX-30, v7.22): a proteína importada fica com uma casa decimal (a dos itens do Dieta), e o pulso compara esse valor,
+    // como o Dieta faz. Antes o Math.round transformava 29,6 g em 30 g e a refeição virava pulso só aqui e no Painel.
+    // Registro já importado arredondado (ou com o pulso antigo) é atualizado na reimportação.
+    const g=r1(soma[k][R]),d=out[k]||(out[k]={});d.prot=d.prot||{};d.meals=d.meals||{};const src=d.protSrc||{};
     if(d.prot[R]!=null&&src[R]!=="dieta"){ch.manual.push(k+":"+R);continue;}
-    if(d.prot[R]===g&&src[R]==="dieta")continue;
+    if(d.prot[R]===g&&d.meals[R]===(g>=pg)&&src[R]==="dieta")continue;
     (d.prot[R]==null?ch.add:ch.upd).push(k+":"+R);
     d.prot[R]=g;d.meals[R]=g>=pg;d.protSrc={...src,[R]:"dieta"};
   }
@@ -1602,13 +1614,13 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.31 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.40 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -2475,6 +2487,14 @@ function nextOpenEx(itens,i){
   for(let k=0;k<=i&&k<itens.length;k++)if(inc(k))return k;
   return null;
 }
+// v3.40: ordem de EXIBIÇÃO da sessão (os índices de s.itens não mudam): concluídos no topo, na ordem em que terminaram
+// (hora da última série), e os que faltam embaixo, na ordem da ficha. Feito na ordem da ficha → nada muda.
+function ordemExibicao(itens){
+  const fim=it=>it.series.filter(x=>x.ts).length>=it.plan.series&&it.series.length?Math.max(...it.series.map(x=>x.ts||0)):null;
+  const idx=itens.map((it,i)=>({i,f:fim(it)}));
+  const feitos=idx.filter(o=>o.f!=null).sort((a,b)=>a.f-b.f||a.i-b.i),resto=idx.filter(o=>o.f==null);
+  return feitos.concat(resto).map(o=>o.i);
+}
 function firstSet(s,exId){const it=(s.itens||[]).find(i=>i.ex===exId);if(!it)return null;const x=it.series.find(y=>y.ts);return x||null;}
 
 // ---------- P1 · teste de prontidão do âncora (Guia §9.4, grau B/D) ----------
@@ -3108,7 +3128,7 @@ function plantaoCompara(sessoes,now,papel,dias){
     return {ex:id,pos:r1(a),out:r1(b),dif:Math.round((a/b-1)*1000)/10,n:[ex[id].pos.length,ex[id].out.length]};}).sort((a,b)=>a.dif-b.dif);
   return {pos:lado(g.pos),out:lado(g.out),ex:lista,dif:lista.length?r1(med(lista.map(l=>l.dif))):null};
 }
-;return {AERO_MAX_MIN,AERO_MODS,AQUEC,BACKUP_A_CADA,BACKUP_NUVEM_DIAS,BACKUP_NUVEM_TREINOS,BODY_BASE,BODY_CABECA,BODY_NEUTRO,BODY_REG,BODY_TOPO,BODY_VISTA,CALIB_CADA,CALIB_MIN,DAV_COLS,DESAFIOS,DESC_TOL,DISCOS,DOR_LIMITE,DROP_JANELA,E1RM_MAX,E1RM_QUEDA,E1RM_RIR_MAX,ESQUECIDA_H,FAIXAS,LEVE_INTERVALO,MEDALHAS,MESES,NIVEL_PASSO,NOTIF_ANTES,PAPEIS,PAPEL_PADRAO,PASSO_KG,PLANTAO_DIAS,PLANTAO_MIN_EX,PLANTAO_SONO_MIN,PLATO_RECENTE,PLATO_SEMANAS,PREV_FIM,PRE_REGIOES,PSE_ESPERA_MIN,PSE_JANELA_H,PSE_LBL,RECUP,RECUP_FAIXAS,REST_ALERTA,REST_STOP_X,RIR_ALVO,RIR_MAX,SEMANA_POR_CICLO,STALE_MIN,TAU_CLASSE,TESTE_AMARELO,TETO_SESSAO,V41_MAP,V41_NOMES,aeroBloco,aeroNome,aeroResumo,anchorBaseline,anchorTest,anchorTrend,aneisSemana,anilhasInv,anilhasLado,applyTeste,aquecimento,autoStats,backupDue,backupDueNuvem,blankPre,bodySvg,calibConvite,capPath,cargasMontaveis,checkSession,checkSet,consistencyGrid,csvCell,csvData,csvRows,csvSeries,davRir,dayKey,deloadAtivo,deloadTriggers,desafioDaSemana,desafiosCumpridos,desconfAnterior,desfazTeste,diaAntes,diasDesde,duracaoEsperada,duracaoMin,e1rm,e1rmDrop,encerraItem,esquecida,exHistory,exNovidade,exSessions,faixaOf,faltando,fichasDeSessoes,finishTime,firstSet,fmtClock,fracPlan,fracSets,fromDavir,fromV41,gruposSessao,haDiasTxt,hmOf,idxAfterMove,isDropSet,isFamiliar,kgKey,lastPerformance,localTs,lowConfidence,mainKg,medalCtx,medalhasDe,newSession,nextFichaLetter,nextOpenEx,nivelExercicio,parseNum,parseV41Target,passoOf,pendentesArquivo,plantaoCompara,plantaoTaxa,platoExercicio,posPlantao,prAdd,prCheck,prOf,preSignals,previsaoFim,previsaoReplay,principalMuscle,progressSignal,progressoDesafio,proximoAlvo,psePendente,qualidadeRegistro,recoveryDebt,recoveryObs,recupFaixa,recupTimeline,registroCompleto,restAvisoAntes,restCor,restDecorrido,restFrac,restLeft,restState,retime,retroMes,rirAlvo,rirCalib,rirMinDe,rirTips,rirVsAlvo,rirWeight,semanaIni,semanaLeve,semanaTreinos,semanasSeguidas,serieAnterior,sessionPRs,sessionStats,sessoesPeriodo,slugify,stepNum,stopSignals,suggestSet,syncEstado,tauOf,tauPessoal,testeConduta,testeDiverge,tetoNovos,topMuscles,topoNoAlvo,trClone,trCtlExtract,trFcTrigger,trIsObj,trKeyOf,trKeyed,trMerge3,trSame,trSonoHoje,trStable,trSync,trocaOpcoes,volSessoes,volStatus,volumeBy,weeklyLoad};
+;return {AERO_MAX_MIN,AERO_MODS,AQUEC,BACKUP_A_CADA,BACKUP_NUVEM_DIAS,BACKUP_NUVEM_TREINOS,BODY_BASE,BODY_CABECA,BODY_NEUTRO,BODY_REG,BODY_TOPO,BODY_VISTA,CALIB_CADA,CALIB_MIN,DAV_COLS,DESAFIOS,DESC_TOL,DISCOS,DOR_LIMITE,DROP_JANELA,E1RM_MAX,E1RM_QUEDA,E1RM_RIR_MAX,ESQUECIDA_H,FAIXAS,LEVE_INTERVALO,MEDALHAS,MESES,NIVEL_PASSO,NOTIF_ANTES,PAPEIS,PAPEL_PADRAO,PASSO_KG,PLANTAO_DIAS,PLANTAO_MIN_EX,PLANTAO_SONO_MIN,PLATO_RECENTE,PLATO_SEMANAS,PREV_FIM,PRE_REGIOES,PSE_ESPERA_MIN,PSE_JANELA_H,PSE_LBL,RECUP,RECUP_FAIXAS,REST_ALERTA,REST_STOP_X,RIR_ALVO,RIR_MAX,SEMANA_POR_CICLO,STALE_MIN,TAU_CLASSE,TESTE_AMARELO,TETO_SESSAO,V41_MAP,V41_NOMES,aeroBloco,aeroNome,aeroResumo,anchorBaseline,anchorTest,anchorTrend,aneisSemana,anilhasInv,anilhasLado,applyTeste,aquecimento,autoStats,backupDue,backupDueNuvem,blankPre,bodySvg,calibConvite,capPath,cargasMontaveis,checkSession,checkSet,consistencyGrid,csvCell,csvData,csvRows,csvSeries,davRir,dayKey,deloadAtivo,deloadTriggers,desafioDaSemana,desafiosCumpridos,desconfAnterior,desfazTeste,diaAntes,diasDesde,duracaoEsperada,duracaoMin,e1rm,e1rmDrop,encerraItem,esquecida,exHistory,exNovidade,exSessions,faixaOf,faltando,fichasDeSessoes,finishTime,firstSet,fmtClock,fracPlan,fracSets,fromDavir,fromV41,gruposSessao,haDiasTxt,hmOf,idxAfterMove,isDropSet,isFamiliar,kgKey,lastPerformance,localTs,lowConfidence,mainKg,medalCtx,medalhasDe,newSession,nextFichaLetter,nextOpenEx,nivelExercicio,ordemExibicao,parseNum,parseV41Target,passoOf,pendentesArquivo,plantaoCompara,plantaoTaxa,platoExercicio,posPlantao,prAdd,prCheck,prOf,preSignals,previsaoFim,previsaoReplay,principalMuscle,progressSignal,progressoDesafio,proximoAlvo,psePendente,qualidadeRegistro,recoveryDebt,recoveryObs,recupFaixa,recupTimeline,registroCompleto,restAvisoAntes,restCor,restDecorrido,restFrac,restLeft,restState,retime,retroMes,rirAlvo,rirCalib,rirMinDe,rirTips,rirVsAlvo,rirWeight,semanaIni,semanaLeve,semanaTreinos,semanasSeguidas,serieAnterior,sessionPRs,sessionStats,sessoesPeriodo,slugify,stepNum,stopSignals,suggestSet,syncEstado,tauOf,tauPessoal,testeConduta,testeDiverge,tetoNovos,topMuscles,topoNoAlvo,trClone,trCtlExtract,trFcTrigger,trIsObj,trKeyOf,trKeyed,trMerge3,trSame,trSonoHoje,trStable,trSync,trocaOpcoes,volSessoes,volStatus,volumeBy,weeklyLoad};
 })();
 </script>
 
@@ -4157,6 +4177,10 @@ function pnRelPersonal(ctl,trk,F,nowMs,dias){
   return {titulo:"Relatório para o personal",periodo:pnFmtDate(dk)+" a "+pnFmtDate(pnKey(nowMs)),secoes:S,
     nota:"Gerado pelo Painel a partir do registro pessoal. Sem dados do protocolo (doses e exames ficam fora deste relatório)."};
 }
+// EV0.2 (CX-36, v1.44): o resumo de IA fica preso ao relatório exato que o gerou (destinatário, período e conteúdo, tudo no
+// texto). Trocar o período, corrigir um dado ou mudar o destinatário muda a chave e o resumo antigo some da tela, da cópia e da
+// impressão; uma resposta que chega depois da troca fica guardada para o relatório dela.
+const pnRelIaChave=rel=>pnRelTexto(rel);
 // relatório → texto simples (para colar no WhatsApp ou e-mail)
 function pnRelTexto(rel){
   const L=[rel.titulo.toUpperCase(),rel.periodo,""];
@@ -4297,7 +4321,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.42";
+const APP_VERSION="1.44";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -4388,6 +4412,9 @@ async function refresh(manual){
   setData(lado(r.control),lado(r.tracker),lado(r.dieta));
   if((r.control&&r.control.novo)||(r.tracker&&r.tracker.novo)||(r.dieta&&r.dieta.novo)||!r.erros.length)
     await idbSet("docs",{control:D.control,tracker:D.tracker,dieta:D.dieta,lido:D.lido,lidoPor:D.lidoPor,user:D.user});
+  // EV0.10 (CX-19, v1.44): a hora de cada fonte, a tentativa e as falhas ficam gravadas a cada leitura, mesmo quando nenhum
+  // documento mudou (os documentos só se regravam quando mudam). Antes, reabrir depois de uma leitura sem novidade voltava às horas antigas.
+  await idbSet("fontes",{lido:D.lido,lidoPor:D.lidoPor,tentado:D.tentado,erros:D.erros});
   renderSync();render();
   if(manual)toast(r.erros.length?"Sem conexão com "+r.erros.map(k=>({control:"o Control",tracker:"o Tracker",dieta:"o Dieta"})[k]).join(" e ")+" — mostrando o último retrato":"Dados atualizados ✓");
   clearTimeout(_refreshT);_refreshT=setTimeout(()=>refresh(false),REFRESH_MS);
@@ -5331,7 +5358,7 @@ function viewRel(){
   const c=ctlData();
   if(!c&&!trkData())return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado.</div></div>`}</div>`;
   const js=relJanelas();if(relDias==null||!js.some(j=>j[0]===relDias))relDias=js[0][0];
-  const rel=relAtual(),chave=relTipo+"|"+relDias,ia=relIa[chave];
+  const rel=relAtual(),ia=relIa[pnRelIaChave(rel)];
   return `<div class="g12">${semDados()}
     <div class="card c12 noprint"><div class="ch" style="flex-wrap:wrap;gap:10px"><h2>Relatórios</h2><span class="sp"></span>
       <div class="seg" role="group" aria-label="Para quem"><button type="button" data-rt="med" aria-pressed="${relTipo==="med"}">Médico</button><button type="button" data-rt="per" aria-pressed="${relTipo==="per"}">Personal</button></div>
@@ -5343,7 +5370,7 @@ function viewRel(){
   </div>`;
 }
 async function iaRelatorio(){
-  if(iaOcupado)return;const rel=relAtual(),txt=pnRelTexto(rel),chave=relTipo+"|"+relDias;
+  if(iaOcupado)return;const rel=relAtual(),txt=pnRelTexto(rel),chave=pnRelIaChave(rel);
   const sis=PN_IA.sistema.replace(/Escreva no máximo 220 palavras[\s\S]*$/,"")+"Escreva um parágrafo de até 120 palavras que abra o "+(relTipo==="med"?"relatório para o médico":"relatório para o personal")+", destacando o que mudou no período e os temas; sem títulos e sem lista.";
   if(!await iaPrevia("Resumo do relatório com IA",sis,txt))return;
   iaOcupado=true;render();
@@ -5351,7 +5378,7 @@ async function iaRelatorio(){
   iaOcupado=false;render();
 }
 async function relAcao(act){
-  const rel=relAtual(),ia=relIa[relTipo+"|"+relDias];
+  const rel=relAtual(),ia=relIa[pnRelIaChave(rel)];
   if(act==="rel-print"){document.body.classList.add("imprimindo");window.print();setTimeout(()=>document.body.classList.remove("imprimindo"),500);return;}
   if(act==="rel-copiar"){const t=(ia?"RESUMO\n"+ia+"\n\n":"")+pnRelTexto(rel);
     try{await navigator.clipboard.writeText(t);toast("Texto copiado");}catch(e){toast("Não foi possível copiar aqui");}return;}
@@ -5448,7 +5475,8 @@ window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(id&
 (async()=>{
   render();renderSync();
   const c=await idbGet("docs");
-  if(c&&(c.control||c.tracker||c.dieta)){setData(c.control,c.tracker,c.dieta);D.lido=c.lido||0;D.lidoPor=c.lidoPor||{control:D.lido,tracker:D.lido,dieta:D.lido};D.cache=true;render();renderSync();try{performance.mark("painel-retrato");}catch(e){}}
+  if(c&&(c.control||c.tracker||c.dieta)){setData(c.control,c.tracker,c.dieta);D.lido=c.lido||0;D.lidoPor=c.lidoPor||{control:D.lido,tracker:D.lido,dieta:D.lido};D.cache=true;
+    const fz=await idbGet("fontes");if(fz){D.lido=Math.max(D.lido,+fz.lido||0);D.lidoPor={...D.lidoPor,...(fz.lidoPor||{})};D.tentado=+fz.tentado||0;D.erros=Array.isArray(fz.erros)?fz.erros:[];}render();renderSync();try{performance.mark("painel-retrato");}catch(e){}}
   loadSbLib();
 })();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("./sw.js").catch(()=>{});
