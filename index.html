@@ -348,11 +348,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.53</div>
+<div id="verFooter" hidden>Painel · v1.60</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.41 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.50 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1009,12 +1009,12 @@ function unwrapImport(j){
 }
 // Contagem por coleção e período coberto (primeiro e último dia com registro) — bloco "meta" do pacote.
 // d: o db → {contagens:{coleção: n}, de:"YYYY-MM-DD"|null, ate:"YYYY-MM-DD"|null}
-const EXPORT_ARRAYS=["injections","glp1","glp1sym","biometrics","labs","checkins","pressures","donations","changes","mrpa","consults","temas","photos",
+const EXPORT_ARRAYS=["injections","glp1","glp1sym","biometrics","labs","checkins","pressures","donations","changes","mrpa","consults","temas","photos","avaliacoes",
   "drugs","glp1Drugs","suppSchedule","suppVersions","labMarkers"];
 function exportCounts(d){
   const o=d||{},c={},days=[];
   EXPORT_ARRAYS.forEach(k=>{const a=Array.isArray(o[k])?o[k]:[];c[k]=a.length;
-    if(!["drugs","glp1Drugs","suppSchedule","labMarkers"].includes(k))a.forEach(r=>{const s=r&&(r.date||r.start);if(typeof s==="string"&&/^\d{4}-\d{2}-\d{2}/.test(s))days.push(s.slice(0,10));});});
+    if(!["drugs","glp1Drugs","suppSchedule","labMarkers"].includes(k))a.forEach(r=>{const s=r&&(r.date||r.start||r.data);if(typeof s==="string"&&/^\d{4}-\d{2}-\d{2}/.test(s))days.push(s.slice(0,10));});});
   [["daily",o.daily],["treino",o.training&&o.training.log],["dieta",o.diet&&o.diet.log]].forEach(([n,m])=>{
     const ks=m&&typeof m==="object"?Object.keys(m).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)):[];c[n]=ks.length;days.push(...ks);});
   days.sort();
@@ -1549,6 +1549,49 @@ function fotoPlano(meta,locais,agora,dias){
     if(v.length)r.purgarLixo.push({id,paths:v.flatMap(x=>[x.path,x.thumb]).filter(Boolean)});});
   return r;
 }
+// ---------- Medidas corporais (EV2, CX-26, Q34; v7.50) ----------
+// db.avaliacoes = [{id, data "AAAA-MM-DD", medidas {chave: cm}, metodo, obs, em}] — uma por data, separada de biometrics
+// (uma medida avulsa nunca vira a "biometria mais próxima" nem mexe no peso e no InBody). Mescla por id (merge3).
+// AV_MEDIDAS: [chave, nome, bilateral, principal, orientação]. Bilateral grava chave_d e chave_e.
+const AV_MEDIDAS=[
+  ["cintura","Cintura",false,true,"No meio entre a última costela e o osso do quadril, em pé, no fim de uma expiração normal, sem encolher a barriga."],
+  ["abdomen","Abdômen",false,true,"Na altura do umbigo, em pé, no fim de uma expiração normal."],
+  ["quadril","Quadril",false,true,"Na parte mais larga dos glúteos, pés juntos."],
+  ["peitoral","Peitoral",false,true,"Na linha dos mamilos, braços soltos, no fim de uma expiração normal."],
+  ["braco_rel","Braço relaxado",true,true,"No meio entre o ombro e o cotovelo, braço solto ao lado do corpo."],
+  ["braco_con","Braço contraído",true,true,"Na parte mais alta do bíceps, cotovelo dobrado a 90° e músculo contraído."],
+  ["coxa","Coxa",true,true,"Logo abaixo da dobra do glúteo, em pé, com o peso nas duas pernas."],
+  ["panturrilha","Panturrilha",true,true,"Na parte mais grossa, em pé, com o peso nas duas pernas."],
+  ["pescoco","Pescoço",false,false,"Logo abaixo do pomo de adão, olhando para a frente."],
+  ["ombros","Ombros",false,false,"Na parte mais larga dos ombros, braços soltos."],
+  ["antebraco","Antebraço",true,false,"Na parte mais grossa, braço estendido e mão relaxada."]];
+const AV_METODOS=[["fita_eu","Fita, eu mesmo"],["fita_outro","Fita, outra pessoa"],["profissional","Avaliação profissional"]];
+// chaves de campo (bilateral → _d e _e), na ordem do catálogo
+const avCampos=()=>AV_MEDIDAS.flatMap(([k,,bi])=>bi?[k+"_d",k+"_e"]:[k]);
+// nome com lado: "Coxa D"
+function avNome(c){const m=c.match(/^(.*)_(d|e)$/),k=m&&AV_MEDIDAS.some(x=>x[0]===m[1]&&x[2])?m[1]:c,def=AV_MEDIDAS.find(x=>x[0]===k);
+  return def?def[1]+(k!==c?(m[2]==="d"?" D":" E"):""):c;}
+// "87,5" / "87.5" → 87.5 (uma casa); vazio → null; fora de 10–250 cm → NaN
+function avNum(s){const v=String(s==null?"":s).trim().replace(",",".");if(v==="")return null;const n=Number(v);
+  return isFinite(n)&&n>=10&&n<=250?Math.round(n*10)/10:NaN;}
+// avaliação de uma data (a mais recente se houver duas por mesclagem)
+function avDoDia(avs,data){return (Array.isArray(avs)?avs:[]).filter(a=>a&&a.data===data).sort((x,y)=>(y.em||0)-(x.em||0))[0]||null;}
+// datas com avaliação, da mais recente para a mais antiga
+function avDatas(avs){return [...new Set((Array.isArray(avs)?avs:[]).filter(a=>a&&a.data&&a.medidas&&Object.keys(a.medidas).length).map(a=>a.data))].sort().reverse();}
+// série de uma medida: [{data, v}] em ordem de data
+function avSerie(avs,c){return avDatas(avs).slice().reverse().map(d=>{const a=avDoDia(avs,d);return a&&a.medidas[c]!=null?{data:d,v:a.medidas[c]}:null;}).filter(Boolean);}
+// comparação entre duas avaliações (qualquer uma pode faltar): linhas só das medidas que existem em alguma delas;
+// dif = depois − antes (uma casa) quando há as duas; metodoMudou quando as duas têm método e ele difere
+function avComparar(a,b){
+  const A=(a&&a.medidas)||{},B=(b&&b.medidas)||{};
+  const linhas=avCampos().filter(c=>A[c]!=null||B[c]!=null).map(c=>({c,nome:avNome(c),antes:A[c]??null,depois:B[c]??null,
+    dif:A[c]!=null&&B[c]!=null?Math.round((B[c]-A[c])*10)/10:null}));
+  return {linhas,metodoMudou:!!(a&&b&&a.metodo&&b.metodo&&a.metodo!==b.metodo)};
+}
+// a avaliação mais perto de uma data, com outra data (para a escolha explícita "usar a de DD/MM"); excluir: a data
+// que já está do outro lado da comparação (não faz sentido comparar uma avaliação com ela mesma)
+function avPerto(avs,data,excluir){const t=+new Date(data+"T12:00:00");let best=null,bd=Infinity;
+  avDatas(avs).forEach(d=>{if(d===data||d===excluir)return;const x=Math.abs(+new Date(d+"T12:00:00")-t);if(x<bd){bd=x;best=d;}});return best;}
 // Lixeira das fotos (v7.40, ensaio 2 da EV1.4): fotos excluídas cujo arquivo ainda está na nuvem (lápide com até
 // FOTO_LIXO_DIAS; depois disso o fotoPlano manda purgar). Mais recente primeiro; restam = dias até sair de vez.
 function fotoLixeira(meta,agora,dias){
@@ -1637,7 +1680,7 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avCampos,avComparar,avDatas,avDoDia,avNome,avNum,avPerto,avSerie,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
@@ -4383,6 +4426,18 @@ function pnDocMerge(a,b,nowMs){
   o._syncTs=Math.max(A._syncTs,B._syncTs);
   return o;
 }
+// EV2.4 (v1.60): medidas corporais do Control (control_data.avaliacoes, contrato da §3), com as contas copiadas do
+// Control (CTL.av*). Janela de 120 dias até tRef: para cada medida, a primeira e a última da janela e a diferença em cm.
+// metodoMudou quando a janela tem mais de um método. ultimaFora: a data mais recente com medida, se nenhuma cai na janela.
+function pnMedidas(ctl,tRef){
+  const ate=pnKey(tRef),ini=pnKey(tRef-120*PN_DAY),avs=((ctl&&ctl.avaliacoes)||[]).filter(a=>a&&typeof a.data==="string"&&a.data<=ate);
+  const todas=CTL.avDatas(avs),ds=todas.filter(d=>d>=ini);
+  if(!ds.length)return {n:0,linhas:[],metodoMudou:false,ultimaFora:todas[0]||null};
+  const linhas=CTL.avCampos().map(c=>{const s=CTL.avSerie(avs,c).filter(x=>x.data>=ini);if(!s.length)return null;const p=s[0],u=s[s.length-1];
+    return {c,nome:CTL.avNome(c),prim:p,ult:u,dif:s.length>1?Math.round((u.v-p.v)*10)/10:null};}).filter(Boolean);
+  const mets=new Set(ds.map(d=>CTL.avDoDia(avs,d).metodo).filter(Boolean));
+  return {n:ds.length,de:ds[ds.length-1],ate:ds[0],linhas,metodoMudou:mets.size>1,ultimaFora:null};
+}
 // EV1.4 (v1.50): pacote da cópia do hub. docs: {control, tracker, dieta, painel} (documentos inteiros, como lidos);
 // lidoPor: {app: ms} da última leitura de cada um. Tira "push" (inscrições de aviso de cada aparelho). Nunca leva fotos.
 // v1.52: o retrato guarda cada app como {data, ts}; aqui entra o documento (data). Aceita os dois formatos.
@@ -4485,7 +4540,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.53";
+const APP_VERSION="1.60";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -4922,8 +4977,16 @@ function viewComp(){
     <div class="card c7"><h2>Proteína diária</h2><div class="cs">Gramas por dia nos dias fechados no Dieta, últimos 28 dias, contra a meta do Dieta que valia em cada dia (linha). Dias abaixo em âmbar.${pr.parcial||pr.manual?" Fora da conta: "+[pr.parcial?pr.parcial+" "+(pr.parcial===1?"dia aberto":"dias abertos"):"",pr.manual?pr.manual+" "+(pr.manual===1?"dia só anotado":"dias só anotados")+" no Control (completude desconhecida)":""].filter(Boolean).join(" · ")+".":""}</div>
       ${pr.nFech?`<div class="chartbox" style="height:190px"><canvas id="chCompProt" role="img" aria-label="Proteína por dia em gramas"></canvas></div>`:`<div class="empty">Nenhum dia fechado no Dieta nos últimos 28 dias.</div>`}</div>
     ${ingCard(pnDieta(dtaData(),c,tRef),tRef)}
+    ${medCard(pnMedidas(c,tRef))}
     <div class="card c12"><h2>O que os dados dizem sobre a composição</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
   </div>`;
+}
+// EV2.4 (v1.60): medidas corporais do Control (fita), 120 dias. Diferença em cm, em cor neutra: o Painel mostra, não julga.
+function medCard(m){
+  const h=`<div class="card c12"><h2>Medidas</h2><div class="cs">`;
+  if(!m.n)return h+`Circunferências registradas no Control (Mais › Fotos › Medidas)${m.ultimaFora?" · a última, de "+pnFmtDate(m.ultimaFora)+", é anterior aos 120 dias":""}</div><div class="empty">Nenhuma medida nos últimos 120 dias.</div></div>`;
+  return h+`${m.n} ${m.n===1?"data":"datas"} com medidas entre ${pnFmtDate(m.de)} e ${pnFmtDate(m.ate)} · em cm${m.metodoMudou?" · o método mudou no período: parte da diferença pode ser da medição":""}</div>
+    <table class="mtab"><thead><tr><th>Medida</th><th>Primeira</th><th>Última</th><th>Diferença</th></tr></thead><tbody>${m.linhas.map(l=>`<tr><td>${esc(l.nome)}</td><td class="num">${pnF(l.prim.v,1)} <small class="muted">${pnFmtDate(l.prim.data)}</small></td><td class="num">${pnF(l.ult.v,1)} <small class="muted">${pnFmtDate(l.ult.data)}</small></td><td class="num">${l.dif==null?"—":pnF(l.dif,1,true)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function drawComp(){
   const r=range(),tRef=tRefOf(r),cp=pnComp(ctlData(),tRef);
