@@ -348,11 +348,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.52</div>
+<div id="verFooter" hidden>Painel · v1.53</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.40 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.41 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1643,7 +1643,7 @@ const RETEST_BY_TIER={1:120,2:180,3:365};
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.50 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.51 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -3263,23 +3263,31 @@ async function hubDocSync(client,tabela,userId,local,nowMs,device,f){
 
 // ---------------- navegador ----------------
 // Liga o medidor de uso. chave: "<app>_uso" no localStorage; ctx(): nome da tela atual. Devolve {le(), texto()}.
-function hubUsoInicia(chave,ctx){
-  const ler=()=>{try{return hubUsoNorm(JSON.parse(localStorage.getItem(chave)||"null"));}catch(e){return hubUsoNovo();}};
-  const gravar=r=>{try{localStorage.setItem(chave,JSON.stringify(r));}catch(e){}};
+// amb (só nos testes): {doc, win, ls, agora, intervalo} no lugar de document, window, localStorage, Date.now e setInterval.
+// CX-42 (15/12/2026): o medidor guarda se a tela estava visível (vis). Ao sair (visibilitychange para hidden ou pagehide,
+// em qualquer ordem) conta até aquele instante como visível, uma vez só; antes, o tique já via a página oculta e perdia
+// o trecho desde o último tique (até 15 s por saída).
+function hubUsoInicia(chave,ctx,amb){
+  const A=amb||{},doc=A.doc||document,win=A.win||window,ls=A.ls||localStorage,agoraF=A.agora||(()=>Date.now()),
+    intervalo=A.intervalo||((f,ms)=>setInterval(f,ms));
+  const ler=()=>{try{return hubUsoNorm(JSON.parse(ls.getItem(chave)||"null"));}catch(e){return hubUsoNovo();}};
+  const gravar=r=>{try{ls.setItem(chave,JSON.stringify(r));}catch(e){}};
   // aberto em segundo plano: a primeira vez que ficar visível conta como abertura (oculto=1 é "há muito tempo")
-  let desde=Date.now(),toque=Date.now(),oculto=document.visibilityState==="hidden"?1:0;
+  let vis=doc.visibilityState!=="hidden",desde=agoraF(),toque=agoraF(),oculto=vis?0:1;
   const ctxAgora=()=>{try{return String(ctx()||"outro");}catch(e){return "outro";}};
-  const tique=()=>{const agora=Date.now(),ms=hubUsoConta(desde,agora,document.visibilityState==="visible",toque);desde=agora;
+  const conta=visivel=>{const agora=agoraF(),ms=hubUsoConta(desde,agora,visivel,toque);desde=agora;
     if(ms>0)gravar(hubUsoSoma(ler(),hubDia(agora),ctxAgora(),ms));};
-  const abre=()=>{const h=hubDia(Date.now());gravar(hubUsoPoda(hubUsoAbre(ler(),h),h));};
-  ["pointerdown","keydown","scroll","touchstart"].forEach(ev=>addEventListener(ev,()=>{toque=Date.now();},{passive:true,capture:true}));
-  document.addEventListener("visibilitychange",()=>{
-    if(document.visibilityState==="hidden"){tique();oculto=Date.now();}
-    else{if(oculto&&Date.now()-oculto>HUB_USO_OCIO)abre();oculto=0;desde=Date.now();toque=Date.now();}});
-  addEventListener("pagehide",tique);
-  setInterval(tique,HUB_USO_TICK);
-  if(document.visibilityState!=="hidden")abre();
-  return {le:ler,texto:()=>hubUsoTexto(ler(),hubDia(Date.now()))};
+  const tique=()=>conta(vis&&doc.visibilityState!=="hidden");
+  const sai=()=>{if(!vis)return;conta(true);vis=false;oculto=agoraF();};
+  const abre=()=>{const h=hubDia(agoraF());gravar(hubUsoPoda(hubUsoAbre(ler(),h),h));};
+  ["pointerdown","keydown","scroll","touchstart"].forEach(ev=>win.addEventListener(ev,()=>{toque=agoraF();},{passive:true,capture:true}));
+  doc.addEventListener("visibilitychange",()=>{
+    if(doc.visibilityState==="hidden")sai();
+    else if(!vis){if(oculto&&agoraF()-oculto>HUB_USO_OCIO)abre();vis=true;oculto=0;desde=agoraF();toque=agoraF();}});
+  win.addEventListener("pagehide",sai);
+  intervalo(tique,HUB_USO_TICK);
+  if(vis)abre();
+  return {le:ler,texto:()=>hubUsoTexto(ler(),hubDia(agoraF()))};
 }
 </script>
 <script id="calc">
@@ -4477,19 +4485,24 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.52";
+const APP_VERSION="1.53";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=(v,d=0)=>v==null||!isFinite(v)?"—":Number(v).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
 const hojeKey=()=>pnKey(Date.now());
-let _toastT=null;
-function toast(msg,undo){const t=$("#toast");t.textContent=msg;
-  if(undo){const b=document.createElement("button");b.type="button";b.textContent="Desfazer";b.className="tundo";b.onclick=()=>{t.classList.remove("on");undo();};t.appendChild(b);}
-  t.classList.add("on");clearTimeout(_toastT);_toastT=setTimeout(()=>t.classList.remove("on"),undo?6000:2200);}
+let _toastT=null,_docFalhaLocal=false;   // CX-41: a última gravação do documento do Painel no aparelho falhou
+// CX-41 (v1.53): com a gravação no aparelho falhando, nenhum aviso de sucesso cobre o de falha (como o Dieta, CX-08)
+function toast(msg,undo,falha){
+  if(_docFalhaLocal&&!falha){avisoFalha();return;}
+  const t=$("#toast");t.textContent=msg;
+  const acts=typeof undo==="function"?[["Desfazer",undo]]:(undo||[]);
+  acts.forEach(([lb,fn])=>{const b=document.createElement("button");b.type="button";b.textContent=lb;b.className="tundo";b.onclick=()=>{t.classList.remove("on");fn();};t.appendChild(b);});
+  t.classList.add("on");clearTimeout(_toastT);if(!falha)_toastT=setTimeout(()=>t.classList.remove("on"),acts.length?6000:2200);}
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}};
-const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+// CX-41 (v1.53): devolve se gravou (memória cheia ou armazenamento bloqueado = false)
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}};
 
 // ---------------- telas ----------------
 const ICO={sem:'<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/>',comp:'<path d="M4 19l5-6 4 3 7-9"/>',
@@ -4581,9 +4594,15 @@ async function refresh(manual){
 // ---------------- documento do Painel (painel_data): insights dispensados ----------------
 let PDOC=pnDocNorm(lsGet("painel_doc",null)),_docBusy=false,_docAgain=false,_docErr=false,_docConf=false,_docOk=0;
 // EV1.3 (v1.50): a etiqueta comum aos quatro apps para a gravação do documento do Painel (painel_data)
-const docEst=()=>hubGravEstado({semNuvem:_sbLib!=="ok",login:!!D.user,enviando:_docBusy,online:navigator.onLine,
+const docEst=()=>hubGravEstado({falhaLocal:_docFalhaLocal,semNuvem:_sbLib!=="ok",login:!!D.user,enviando:_docBusy,online:navigator.onLine,
   pendente:!!lsGet("painel_doc_pend",false),erro:_docErr,conflito:_docConf,okMs:_docOk},Date.now());
-function docSave(doc){PDOC=pnDocNorm(doc);lsSet("painel_doc",PDOC);lsSet("painel_doc_pend",true);docSync();}
+// CX-41 (v1.53): grava o documento e a marca de pendência no aparelho; se uma das duas falhar, a alteração fica só em
+// memória (PDOC), a etiqueta diz "não gravado neste aparelho" e o aviso oferece tentar de novo. Fechar a aba avisa.
+function docGravaLocal(){const ok=lsSet("painel_doc",PDOC)&&lsSet("painel_doc_pend",true);_docFalhaLocal=!ok;return ok;}
+function avisoFalha(){toast("Não gravou neste aparelho (memória cheia ou armazenamento bloqueado). A alteração está só nesta tela até gravar.",
+  [["Tentar de novo",()=>{if(docGravaLocal()){render();toast("Gravado neste aparelho");docSync();}else avisoFalha();}]],true);}
+addEventListener("beforeunload",e=>{if(_docFalhaLocal){e.preventDefault();e.returnValue="";}});
+function docSave(doc){PDOC=pnDocNorm(doc);if(!docGravaLocal()){avisoFalha();if(cur==="aju")render();}docSync();}
 async function docSync(){
   const c=sbClient();if(!c||!D.user)return;
   if(_docBusy){_docAgain=true;return;}
@@ -4591,10 +4610,12 @@ async function docSync(){
   if(cur==="aju")render();
   const r=await pnDocSync(c,D.user.id,PDOC,Date.now(),navigator.userAgent.slice(0,80));
   _docBusy=false;_docErr=r.erro;_docConf=!!r.conflito;if(!r.erro)_docOk=Date.now();
-  if(cur==="aju"&&!_docAgain)render();
   // o que mudou aqui durante o envio não se perde: mescla o resultado com o PDOC atual (vence o mais novo por id)
-  if(!r.erro){const novo=pnDocMerge(r.doc,PDOC,Date.now()),mudou=!pnDocIgual(novo,PDOC);if(!pnDocIgual(novo,r.doc))_docAgain=true;
-    PDOC=novo;lsSet("painel_doc",PDOC);if(!_docAgain)localStorage.removeItem("painel_doc_pend");if(mudou)render();}
+  let mudou=false;
+  if(!r.erro){const novo=pnDocMerge(r.doc,PDOC,Date.now());mudou=!pnDocIgual(novo,PDOC);if(!pnDocIgual(novo,r.doc))_docAgain=true;
+    PDOC=novo;if(lsSet("painel_doc",PDOC)){_docFalhaLocal=false;if(!_docAgain)localStorage.removeItem("painel_doc_pend");}else _docFalhaLocal=true;}
+  // CX-43 (v1.53): redesenha só depois de limpar a pendência, para a etiqueta não ficar em "a enviar" após o envio
+  if(mudou||cur==="aju")render();
   if(_docAgain){_docAgain=false;docSync();}
 }
 const visiveis=(list,nowMs)=>list.filter(i=>!pnDispensado(i,PDOC.dispensados,nowMs));
@@ -5563,7 +5584,7 @@ function viewAju(){
     <div class="card c6"><h2>Conta</h2><div class="cs">Leitura do Control e do Tracker pela nuvem</div>${conta}</div>
     <div class="card c6"><h2>Neste aparelho</h2><div class="cs">Retrato guardado para abrir sem internet</div>
       <dl class="kv"><dt>Retrato</dt><dd>${D.control||D.tracker||D.dieta?pnAgo(D.lido,now)+(idadeFontes().fontes.some(f=>f.defasada)?" · fontes com idades diferentes (veja ao lado)":""):"nenhum"}</dd><dt>Contas do Control</dt><dd class="num">v${esc(CTL_VER)}</dd><dt>Contas do Tracker</dt><dd class="num">v${esc(TRK_VER)}</dd><dt>Painel</dt><dd class="num">v${APP_VERSION}</dd></dl>
-      <dl class="kv"><dt>Dados do Painel</dt><dd>${D.user?hubGravHtml(docEst()):"só neste aparelho (sem login)"}<small class="muted" style="display:block">estoque, cenários e insights dispensados</small></dd></dl>
+      <dl class="kv"><dt>Dados do Painel</dt><dd>${hubGravHtml(docEst())}<small class="muted" style="display:block">estoque, cenários e insights dispensados</small></dd></dl>
       <div class="row"><button type="button" class="btn" data-act="limpar">Apagar o retrato deste aparelho</button><button type="button" class="btn" data-act="copia-hub"${D.control||D.tracker||D.dieta?"":" disabled"}>Baixar cópia do hub</button></div>
       <div class="cs" style="margin-top:8px">A cópia junta os quatro documentos do retrato (Control, Tracker, Dieta e Painel, sem fotos) num arquivo com data. Tem dados de saúde: guarde em lugar seu.</div>
       <div class="hub-uso">${esc(USO.texto())} Vai junto na cópia do hub; nunca vai para a nuvem.</div></div>
