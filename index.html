@@ -348,11 +348,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.63</div>
+<div id="verFooter" hidden>Painel · v1.74</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.53 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.64 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -823,7 +823,8 @@ const proteinTarget=(perKg,kg)=>perKg>0&&kg>0?Math.round(perKg*kg):null;
 // dieta_data, a cópia guardada em settings.dietaProt = {p, em, hist:[{de, em, p?}]} (só leitura aqui, como o plano).
 function dietaProtCopia(metas,hist){
   const M=metas&&typeof metas==="object"?metas:{},pos=v=>+v>0?Math.round(+v):null;
-  const h=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.de||"")))
+  // v7.62 (CX-123): registro só de água ({de, agua}) não é histórico de metas alimentares (regra do dtMetasEm do Dieta)
+  const h=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.de||""))&&["kcal","p","c","l"].some(k=>k in x))
     .map(x=>{const o={de:x.de,em:+x.em||0};if("p" in x)o.p=pos(x.p);return o;})
     .sort((a,b)=>a.de<b.de?-1:a.de>b.de?1:a.em-b.em);
   return {p:pos(M.p),em:+M.em||0,hist:h};
@@ -837,6 +838,52 @@ function dietaProtEm(copia,k,hoje){
   if((hoje&&k>=hoje)||!h.length)return atual;
   let p=null;for(const x of h){if(x.de>k)break;if("p" in x)p=+x.p>0?+x.p:null;}
   return p;
+}
+// CX-27 (v7.60; v7.61 CX-118/CX-121): água registrada no app Dieta a partir do corte. No Dieta tudo fica na coleção agua:
+// copos {id, dia, ml} (o "trazido" {id "ctl-<dia>", origem "control"} é a água que o Control tinha no dia do corte),
+// corte {id "corte-<dia>", corte} (vale o MENOR ativo) e a marca {id "mig-<dia>", mig} (migração feita para aquele corte;
+// apagar o copo trazido não a desfaz). Cópia em settings.dietaAgua =
+// {desde, migrado, dias {k: mL}, meta (metas.agua, só sem histórico), hist [{de, em, agua}]}; null = ainda não passou.
+// Mesma regra do dtAguaDesde/dtAguaDia/dtAguaMetaEm do Dieta.
+function dietaAguaCopia(agua,metas,hist){
+  const ok=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||"")),A=agua&&typeof agua==="object"?agua:{},M=metas&&typeof metas==="object"?metas:{},pos=v=>+v>0?Math.round(+v):null;
+  let desde=null;Object.values(A).forEach(e=>{if(e&&!e.off&&ok(e.corte)&&(!desde||e.corte<desde))desde=e.corte;});
+  if(!desde)return null;
+  // v7.62 (CX-118): copo trazido do Control (origem "control") só conta no corte efetivo, como no dtAguaDia do Dieta
+  // v7.64 (CX-118): ids por aparelho ("corte-<dia>-<sufixo>" etc.); se dois aparelhos trouxeram a água do Control para o
+  // mesmo corte, conta um só (o primeiro por id); a marca vale de qualquer aparelho ({mig: corte} ativo). Como no Dieta.
+  const vivos=Object.values(A).filter(e=>e&&!e.off&&ok(e.dia)&&+e.ml>0);
+  const trazido=vivos.filter(e=>e.origem==="control"&&e.dia===desde).sort((a,b)=>String(a.id)<String(b.id)?-1:1)[0];
+  const dias={};vivos.forEach(e=>{if(e.origem!=="control"||e===trazido)dias[e.dia]=(dias[e.dia]||0)+Math.round(+e.ml);});
+  const migr=Object.values(A).some(e=>e&&!e.off&&e.mig===desde);
+  // v7.63 (CX-125): meta automática "agua-ini-<dia>" só do corte efetivo; no mesmo dia ela fica antes das outras (uma meta
+  // escolhida no Dieta nunca perde para ela); mesma regra do dtAguaHist do Dieta
+  const ini=x=>/^agua-ini-/.test(String(x.id||""));
+  const h=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&ok(x.de)&&"agua" in x&&(!ini(x)||x.de===desde))
+    .sort((a,b)=>a.de<b.de?-1:a.de>b.de?1:(ini(b)-ini(a))||(+a.em||0)-(+b.em||0)).map(x=>({de:x.de,em:+x.em||0,agua:pos(x.agua)}));
+  return {desde,migrado:migr,dias,meta:pos(M.agua),hist:h};
+}
+// água do dia k (mL) e quem a guarda: "dieta" a partir do corte (no dia do corte, + a do Control enquanto não foi
+// trazida para lá); "control" antes dele ou sem cópia. daily = db.daily
+function aguaDoDia(daily,copia,k){
+  const c=copia&&copia.desde?copia:null,ctl=+(((daily||{})[k]||{}).water)||0;
+  if(c&&k>=c.desde)return {ml:((c.dias||{})[k]||0)+(k===c.desde&&!c.migrado?ctl:0),fonte:"dieta"};
+  return {ml:ctl,fonte:"control"};
+}
+// dias com água efetiva (aguaDoDia > 0), para a sequência de registro (CX-121): os do Control antes do corte (e no dia do
+// corte enquanto a migração não foi feita) e os do Dieta depois
+function aguaDiasComRegistro(daily,copia){
+  const ks=new Set([...Object.keys(daily||{}),...Object.keys((copia&&copia.dias)||{})]);
+  return [...ks].filter(k=>aguaDoDia(daily,copia,k).ml>0).sort();
+}
+// meta de água (mL) do dia k: a partir do corte, a do Dieta pela regra do dtAguaMetaEm (o último registro do hist com
+// de <= k que traz agua; sem nenhum, metas.agua); sem ela, ou antes do corte, settings.waterTarget (4000)
+function aguaMetaEm(copia,waterTarget,k,hoje){
+  const base=+waterTarget>0?Math.round(+waterTarget):4000,c=copia&&copia.desde?copia:null;
+  if(!c||k<c.desde)return base;
+  const h=Array.isArray(c.hist)?c.hist:[];let v=h.length?null:(+c.meta>0?+c.meta:null);
+  for(const x of h){if(x.de>k)break;v=+x.agua>0?+x.agua:null;}
+  return v||base;
 }
 // CX-16 (v7.20): estado do dia alimentar para julgar a proteína. dl = diet.log[k]. "fechado": o Dieta marcou o dia como
 // completo; "parcial": há registro do Dieta sem o fechamento (não entra na conta de meta); "manual": só anotação feita no
@@ -1705,7 +1752,7 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,aguaDiasComRegistro,aguaDoDia,aguaMetaEm,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaAguaCopia,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
@@ -4083,7 +4130,9 @@ function pnAdesaoCtx(ctl,nowMs,dta){
   const T=C.training||{},pat=T.pattern&&T.pattern.length?T.pattern:CTL.TRAIN_PATTERN_DEF;
   const doseDias=new Set();(C.injections||[]).concat(C.glp1||[]).forEach(i=>{if(i&&i.date)doseDias.add(pnKey(+new Date(i.date)));});
   const dd={};if(dta)pnDietaDias(dta).forEach(d=>{if(d.completo)dd[d.k]=d;});   // I2: só dias completos do app Dieta
-  return {C,ids,idsAt,items,metaProt:meta,protCopia,hoje,pulse,agua:S.waterTarget||4000,pat,anchor:T.anchor||null,log:T.log||{},doseDias,dta,dd};
+  // CX-27 (v1.70): água do Dieta a partir do corte, lida do próprio Dieta (ou da cópia do Control sem ele); antes, a do Control
+  const aguaCopia=dta?CTL.dietaAguaCopia(dta.agua,dta.metas,dta.hist):(S.dietaAgua||null);
+  return {C,ids,idsAt,items,metaProt:meta,protCopia,hoje,pulse,agua:S.waterTarget||4000,aguaCopia,pat,anchor:T.anchor||null,log:T.log||{},doseDias,dta,dd};
 }
 const pnIsRest=x=>{const s=(x||"").toLowerCase();return s.slice(0,4)==="desc"||CTL.isPlantao(x);};
 // categoria planejada do dia pela âncora + padrão (como rawPlan do Control; a letra não importa para "no plano")
@@ -4099,7 +4148,7 @@ function pnDia(cx,k){
   // CX-16 (v1.40): só dia fechado no Dieta tem nota de proteína, contra a meta que valia nele (CX-24)
   const g=CTL.protDiaEstado(dl)==="fechado"?CTL.proteinDay(dl.prot||{},cx.pulse).total:null,mp=g==null?null:CTL.dietaProtEm(cx.protCopia,k,cx.hoje);
   o.prot=g==null||!mp?null:g>=mp?1:0;
-  o.agua=d.water?Math.min(1,d.water/cx.agua):null;
+  {const ag=CTL.aguaDoDia(C.daily,cx.aguaCopia,k);o.agua=ag.ml>0?Math.min(1,ag.ml/CTL.aguaMetaEm(cx.aguaCopia,cx.agua,k,cx.hoje)):null;}   // CX-27 (v1.70)
   if(te){const pl=pnPlanoDia(cx,k);o.treino=pl==null?null:((pnIsRest(pl)&&te.type==="rest")||(!pnIsRest(pl)&&te.type==="train"))?1:0;}else o.treino=null;
   o.sono=d.sleepH!=null?(d.sleepH>=7?1:d.sleepH>=6?0.5:0):null;
   return o;
@@ -4134,7 +4183,8 @@ function pnAdesao(ctl,nowMs,diasN,dta){
     tr[t]={nome,d7:pnJanela(dias,t,hoje,7),d28:pnJanela(dias,t,hoje,28),d84:pnJanela(dias,t,hoje,84),ant:pnJanela(dias,t,pnAddDays(hoje,-7),28),sem};});
   const doses=pnDoses(ctl,nowMs,28);
   // registro: dias seguidos com algo anotado no Control (como o recordDaySet)
-  const C=ctl||{},rs=new Set();Object.keys(C.daily||{}).forEach(k=>{const d=C.daily[k];if(d&&(Object.keys(d.supps||{}).length||d.water))rs.add(k);});
+  const C=ctl||{},rs=new Set();Object.keys(C.daily||{}).forEach(k=>{const d=C.daily[k];if(d&&Object.keys(d.supps||{}).length)rs.add(k);});
+  CTL.aguaDiasComRegistro(C.daily,cx.aguaCopia).forEach(k=>rs.add(k));   // CX-121 (v1.71): água efetiva, a regra do Control (antes do corte, a do Control; depois, a do Dieta)
   [C.injections||[],C.glp1||[],C.biometrics||[]].forEach(a=>a.forEach(i=>{if(i&&i.date)rs.add(pnKey(+new Date(i.date)));}));
   let seq=0;for(let i=0;i<400;i++){const k=pnAddDays(hoje,-i);if(rs.has(k))seq++;else if(i===0)continue;else break;}
   return {dias,tr,doses,seq,metaProt:cx.metaProt};
@@ -4565,7 +4615,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.63";
+const APP_VERSION="1.74";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
