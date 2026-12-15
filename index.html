@@ -348,11 +348,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.74</div>
+<div id="verFooter" hidden>Painel · v1.81</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.64 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.71 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -827,8 +827,23 @@ function dietaProtCopia(metas,hist){
   const h=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.de||""))&&["kcal","p","c","l"].some(k=>k in x))
     .map(x=>{const o={de:x.de,em:+x.em||0};if("p" in x)o.p=pos(x.p);return o;})
     .sort((a,b)=>a.de<b.de?-1:a.de>b.de?1:a.em-b.em);
-  return {p:pos(M.p),em:+M.em||0,hist:h};
+  // EV4.1 (CX-31, v7.70): o mínimo de proteína por refeição ("pulso") também é do Dieta, com data: metas.pulseG e as
+  // linhas do hist que trazem pulseG (pulsoEm)
+  const pu=v=>{const n=+v;return isFinite(n)&&n>=1&&n<=99?Math.round(n*10)/10:null;};
+  const ph=Object.values(hist&&typeof hist==="object"?hist:{}).filter(x=>x&&!x.off&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.de||""))&&"pulseG" in x)
+    .map(x=>({de:x.de,em:+x.em||0,pulseG:pu(x.pulseG)})).sort((a,b)=>a.de<b.de?-1:a.de>b.de?1:a.em-b.em);
+  return {p:pos(M.p),em:+M.em||0,hist:h,pulse:pu(M.pulseG),pulseHist:ph};
 }
+// EV4.1 (CX-31, v7.70): mínimo de proteína por refeição (g) vigente no dia k, pela regra do dtPulsoEm do Dieta: o último
+// registro do pulseHist com de <= k; sem nenhum, o pulse atual do Dieta; sem ele, o daqui (settings.protein.pulseG, que
+// fica congelado depois que o Dieta define o seu) e 30 g. pulsoDoDieta: o Dieta já define o mínimo (o campo daqui vira só leitura).
+function pulsoEm(copia,legacy,k){
+  const c=copia&&typeof copia==="object"?copia:{},h=Array.isArray(c.pulseHist)?c.pulseHist:[],pos=v=>+v>0&&+v<100?+v:null;
+  let v=h.length?null:pos(c.pulse);
+  for(const x of h){if(x.de>k)break;v=pos(x.pulseG);}
+  return v||(+legacy>0?+legacy:null)||30;   // v7.71 (CX-131): o legado daqui vale como valia (qualquer positivo), igual ao Dieta
+}
+const pulsoDoDieta=copia=>!!(copia&&((Array.isArray(copia.pulseHist)&&copia.pulseHist.length)||+copia.pulse>0));
 // Meta de proteína (g) vigente no dia k, pela regra do dtMetasEm do Dieta: hoje e adiante (k >= hoje), a meta atual;
 // dia passado, o último registro do histórico com de <= k que traz p (registro sem p mantém o anterior; p null = sem
 // meta); antes do primeiro registro, sem meta; sem histórico, a meta atual. Sem cópia: null.
@@ -1335,7 +1350,8 @@ function trackerLogPatch(log,sessoes,desde){
 // meals[R]) nos dias >= desde, marcada em protSrc[R]="dieta". Registro manual (prot[R] sem a marca) vence. Some do
 // Dieta → sai daqui. entries = o mapa `log` da dieta_data ({id:{dia, R, p, off?}}). Devolve {log, add, upd, del, manual}.
 function dietaLogPatch(log,entries,desde,pulseG,dias){
-  const out=JSON.parse(JSON.stringify(log||{})),soma={},tot={},ch={add:[],upd:[],del:[],manual:[],kcal:[]},pg=pulseG>0?pulseG:30;
+  // EV4.1 (v7.70): pulseG pode ser um número ou uma função dia → gramas (o mínimo que valia em cada dia)
+  const out=JSON.parse(JSON.stringify(log||{})),soma={},tot={},ch={add:[],upd:[],del:[],manual:[],kcal:[]},pgDe=k=>{const v=typeof pulseG==="function"?pulseG(k):pulseG;return v>0?v:30;};
   const ds=dias&&typeof dias==="object"?dias:{},r1=v=>Math.round(v*10)/10;
   for(const e of Object.values(entries&&typeof entries==="object"?entries:{})){
     if(!e||e.off||typeof e.dia!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e.dia)||!/^R[1-8]$/.test(e.R||"")||(desde&&e.dia<desde))continue;
@@ -1355,7 +1371,7 @@ function dietaLogPatch(log,entries,desde,pulseG,dias){
     // EV0.1 (CX-30, v7.22): a proteína importada fica com uma casa decimal (a dos itens do Dieta), e o pulso compara esse valor,
     // como o Dieta faz. Antes o Math.round transformava 29,6 g em 30 g e a refeição virava pulso só aqui e no Painel.
     // Registro já importado arredondado (ou com o pulso antigo) é atualizado na reimportação.
-    const g=r1(soma[k][R]),d=out[k]||(out[k]={});d.prot=d.prot||{};d.meals=d.meals||{};const src=d.protSrc||{};
+    const g=r1(soma[k][R]),d=out[k]||(out[k]={}),pg=pgDe(k);d.prot=d.prot||{};d.meals=d.meals||{};const src=d.protSrc||{};
     if(d.prot[R]!=null&&src[R]!=="dieta"){ch.manual.push(k+":"+R);continue;}
     if(d.prot[R]===g&&d.meals[R]===(g>=pg)&&src[R]==="dieta")continue;
     (d.prot[R]==null?ch.add:ch.upd).push(k+":"+R);
@@ -1752,7 +1768,7 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,aguaDiasComRegistro,aguaDoDia,aguaMetaEm,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaAguaCopia,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,aguaDiasComRegistro,aguaDoDia,aguaMetaEm,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaAguaCopia,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pulsoDoDieta,pulsoEm,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
@@ -3669,7 +3685,7 @@ function pnPlacarComp(p,q,pr){
 function pnComp(ctl,nowMs){
   const C=ctl||{},S=C.settings||{};
   const peso=pnPeso(C.biometrics,nowMs,S.goals),qual=pnQualidade(C.biometrics,nowMs,120);
-  const prot=pnProteina(C.diet,S.dietaProt,C.biometrics,nowMs,28,(S.protein||{}).pulseG),degraus=pnDegraus(C.glp1,nowMs);
+  const prot=pnProteina(C.diet,S.dietaProt,C.biometrics,nowMs,28,CTL.pulsoEm(S.dietaProt,(S.protein||{}).pulseG,pnKey(nowMs))),degraus=pnDegraus(C.glp1,nowMs);
   return {peso,qual,prot,degraus,proj:pnProjecao(peso,nowMs),placar:pnPlacarComp(peso,qual&&!qual.so1?qual:null,prot),
     prazo:S.goals&&S.goals.deadline||null};
 }
@@ -4124,7 +4140,8 @@ function pnAdesaoCtx(ctl,nowMs,dta){
   (C.suppSchedule||[]).forEach(b=>(b&&b.items||[]).forEach(it=>{items.push(it);if(!it.optional)ids.add(it.id);}));
   // CX-24 (v1.40): a meta de proteína é a do Dieta, pela cópia que o Control guarda (settings.dietaProt) — a mesma que o
   // Control e a Composição usam, junto com o "dia fechado" da mesma cópia; sem ela, lida do próprio Dieta
-  const pr=S.protein||{},pulse=pr.pulseG>0?pr.pulseG:30,hoje=pnKey(nowMs),protCopia=S.dietaProt||(dta?CTL.dietaProtCopia(dta.metas,dta.hist):null),meta=CTL.dietaProtEm(protCopia,hoje,hoje);
+  // EV4.1 (v1.80): o mínimo por refeição é o do Dieta, com data (CTL.pulsoEm), e o do Control só antes dele
+  const pr=S.protein||{},hoje=pnKey(nowMs),protCopia=S.dietaProt||(dta?CTL.dietaProtCopia(dta.metas,dta.hist):null),pulse=CTL.pulsoEm(protCopia,pr.pulseG,hoje),meta=CTL.dietaProtEm(protCopia,hoje,hoje);
   // CX-17 (v1.40): ids obrigatórios do cronograma que valia em cada dia (CTL.suppScheduleAt)
   const idsMemo={},idsAt=k=>idsMemo[k]||(idsMemo[k]=CTL.suppReqIds(CTL.suppScheduleAt(C.suppVersions,C.suppSchedule,k)));
   const T=C.training||{},pat=T.pattern&&T.pattern.length?T.pattern:CTL.TRAIN_PATTERN_DEF;
@@ -4615,7 +4632,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.74";
+const APP_VERSION="1.81";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
