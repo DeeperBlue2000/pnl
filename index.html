@@ -348,11 +348,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.60</div>
+<div id="verFooter" hidden>Painel · v1.63</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.50 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.53 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1592,6 +1592,31 @@ function avComparar(a,b){
 // que já está do outro lado da comparação (não faz sentido comparar uma avaliação com ela mesma)
 function avPerto(avs,data,excluir){const t=+new Date(data+"T12:00:00");let best=null,bd=Infinity;
   avDatas(avs).forEach(d=>{if(d===data||d===excluir)return;const x=Math.abs(+new Date(d+"T12:00:00")-t);if(x<bd){bd=x;best=d;}});return best;}
+// Que avaliação vale em cada lado do comparador (v7.51, CX-44 e CX-45). dA/dB = datas comparadas; usaA/usaB = medida
+// de outra data escolhida explicitamente, {para: data comparada quando foi escolhida, d: data da medida, id: da avaliação}; a escolha só
+// vale enquanto a data comparada for a mesma (v7.52, CX-116: trocar o ângulo ou a data descarta a escolha). A avaliação da própria data sempre vence (a escolha só vale para data sem
+// medida); escolha que não existe mais ou que repete a do outro lado é descartada; os dois lados nunca usam a mesma
+// avaliação (se coincidirem, o "depois" fica sem medida). Cada lado: {data, real (data da avaliação usada ou null),
+// escolhida, repetida, opcoes (datas com medida que podem ser escolhidas: não a do outro lado), perto (sugestão)}.
+function avEscolha(avs,dA,dB,usaA,usaB){
+  const ds=avDatas(avs),tem=d=>!!d&&ds.includes(d);
+  // v7.53, CX-117: a escolha guarda também o id da avaliação escolhida; apagada (ou apagada e cadastrada de novo,
+  // que ganha outro id), a escolha deixa de valer
+  const res=(d,usa)=>{if(tem(d))return d;const u=usa&&typeof usa==="object"&&usa.para===d?usa.d:null;
+    return tem(u)&&u!==d&&(avDoDia(avs,u)||{}).id===usa.id?u:null;};
+  let rA=res(dA,usaA),rB=res(dB,usaB),repetida=false;
+  // nunca a mesma avaliação contra ela própria: perde o lado cuja medida é só escolhida (o "depois", se os dois forem)
+  if(rA&&rA===rB){repetida=true;if(!tem(dA)&&tem(dB))rA=null;else rB=null;}
+  const lado=(d,r,outro,rep)=>({data:d,real:r,escolhida:!!r&&r!==d,repetida:rep,
+    opcoes:r?[]:ds.filter(x=>x!==outro),perto:r?null:avPerto(avs,d,outro)});
+  return {a:lado(dA,rA,rB,repetida&&!rA),b:lado(dB,rB,rA,repetida&&!rB)};
+}
+// Última leitura de cada medida, cada uma com a sua data, e a diferença para a leitura anterior do mesmo campo e
+// lado (v7.51, CX-46): campo medido com frequência diferente não some do resumo. Ordem do catálogo.
+function avUltimas(avs){
+  return avCampos().map(c=>{const s=avSerie(avs,c);if(!s.length)return null;const u=s[s.length-1],ant=s.length>1?s[s.length-2]:null;
+    return {c,nome:avNome(c),v:u.v,data:u.data,ant,dif:ant?Math.round((u.v-ant.v)*10)/10:null};}).filter(Boolean);
+}
 // Lixeira das fotos (v7.40, ensaio 2 da EV1.4): fotos excluídas cujo arquivo ainda está na nuvem (lápide com até
 // FOTO_LIXO_DIAS; depois disso o fotoPlano manda purgar). Mais recente primeiro; restam = dias até sair de vez.
 function fotoLixeira(meta,agora,dias){
@@ -1680,7 +1705,7 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avCampos,avComparar,avDatas,avDoDia,avNome,avNum,avPerto,avSerie,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
@@ -4540,7 +4565,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.60";
+const APP_VERSION="1.63";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
