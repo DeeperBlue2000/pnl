@@ -311,6 +311,21 @@ ul.plain li{margin:3px 0}
   .hide-m{display:none}
 }
 </style>
+<style id="hub-ui">
+/* GERADO por scripts/compartilhado.mjs a partir de compartilhado/hub-ui.css — não editar à mão. */
+/* Componentes comuns aos quatro apps (EV1.1). Fonte única: compartilhado/hub-ui.css; scripts/compartilhado.mjs
+   copia para o <style id="hub-ui"> de cada index.html. Usa só os tokens que os quatro já têm (:root do Control). */
+/* estado da gravação (EV1.3): texto junto da cor; verde só "na nuvem", âmbar atenção, vermelho falha */
+.hub-grav{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-2);color:var(--muted);line-height:1.3}
+.hub-grav i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--muted)}
+.hub-grav[data-k="nuvem"] i{background:var(--green)}
+.hub-grav[data-k="pendente"] i,.hub-grav[data-k="enviando"] i,.hub-grav[data-k="conflito"] i{background:var(--amber)}
+.hub-grav[data-k="conflito"],.hub-grav[data-k="pendente"]{color:var(--txt)}
+.hub-grav[data-k="falha"] i{background:var(--red)}
+.hub-grav[data-k="falha"]{color:var(--red)}
+/* linha do medidor de uso (EV1.2) */
+.hub-uso{font-size:var(--fs-2);color:var(--muted);margin-top:8px}
+</style>
 </head>
 <body>
 <a class="skip" href="#main">Pular para o conteúdo</a>
@@ -333,11 +348,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.45</div>
+<div id="verFooter" hidden>Painel · v1.50</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.23 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.30 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1620,7 +1635,7 @@ const RETEST_BY_TIER={1:120,2:180,3:365};
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.40 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.50 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -3138,6 +3153,127 @@ function plantaoCompara(sessoes,now,papel,dias){
 </script>
 
 <!-- Contas puras do Painel: sem DOM, sem estado global. Testadas em tests/calc.test.mjs -->
+<script id="hub-comum">
+// GERADO por scripts/compartilhado.mjs a partir de compartilhado/hub-comum.js — não editar à mão.
+// Código comum aos quatro apps (EV1.1). Fonte única: compartilhado/hub-comum.js.
+// scripts/compartilhado.mjs copia este arquivo para o bloco hub-comum de cada index.html.
+// Regras: prefixo hub; nada roda ao carregar (só declarações); as funções puras não tocam a página nem o armazenamento
+// (testadas em scripts/compartilhado.test.mjs). As que tocam o navegador ficam no fim, marcadas "navegador".
+
+// ---------------- datas ----------------
+const hubDia=ms=>{const d=new Date(ms);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+const hubDiaMais=(dia,n)=>{const [y,m,d]=dia.split("-").map(Number);return hubDia(new Date(y,m-1,d+n,12).getTime());};
+
+// ---------------- medidor de uso (EV1.2, Q3 e Q58) ----------------
+// Mede o tempo em primeiro plano com toque no último minuto, por dia e por contexto (tela). Fica só no aparelho
+// (chave <app>_uso), vai junto na exportação e nunca vai para a nuvem. Não mede o que se faz, só quanto tempo.
+// reg = {v:1, dias:{"AAAA-MM-DD":{ms, aberturas, ctx:{tela:ms}}}}
+const HUB_USO_TICK=15000,HUB_USO_OCIO=60000,HUB_USO_DIAS=120;
+const hubUsoNovo=()=>({v:1,dias:{}});
+function hubUsoNorm(r){const o=r&&typeof r==="object"&&r.dias&&typeof r.dias==="object"?r:hubUsoNovo();return {v:1,dias:o.dias};}
+// tempo a somar num tique: só com a tela visível e toque recente; o intervalo é limitado (aparelho dormindo não conta)
+function hubUsoConta(desdeMs,agoraMs,visivel,ultimoToqueMs){
+  if(!visivel||!(agoraMs>desdeMs))return 0;
+  if(agoraMs-ultimoToqueMs>HUB_USO_OCIO)return 0;
+  return Math.min(agoraMs-desdeMs,HUB_USO_TICK*2);
+}
+function hubUsoSoma(reg,dia,ctx,ms){
+  const o=hubUsoNorm(reg);if(!(ms>0))return o;
+  const d=o.dias[dia]||(o.dias[dia]={ms:0,aberturas:0,ctx:{}});
+  d.ms+=ms;const c=ctx||"outro";d.ctx[c]=(d.ctx[c]||0)+ms;return o;
+}
+function hubUsoAbre(reg,dia){const o=hubUsoNorm(reg),d=o.dias[dia]||(o.dias[dia]={ms:0,aberturas:0,ctx:{}});d.aberturas++;return o;}
+function hubUsoPoda(reg,hoje,dias){const o=hubUsoNorm(reg),lim=hubDiaMais(hoje,-(dias||HUB_USO_DIAS));
+  Object.keys(o.dias).forEach(k=>{if(k<lim)delete o.dias[k];});return o;}
+const hubMediana=a=>{if(!a.length)return null;const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+// resumo dos últimos n dias até hoje (inclusive), só dos dias com uso: minutos por dia, mediana, dias acima de 20 min,
+// e as telas que mais tomaram tempo no período
+function hubUsoResumo(reg,hoje,n){
+  const o=hubUsoNorm(reg),N=n||14,ini=hubDiaMais(hoje,-(N-1)),dias=[],porCtx={};
+  Object.keys(o.dias).sort().forEach(k=>{if(k<ini||k>hoje)return;const d=o.dias[k];if(!(d.ms>0))return;
+    dias.push({dia:k,min:d.ms/60000,aberturas:d.aberturas||0});
+    Object.entries(d.ctx||{}).forEach(([c,ms])=>{porCtx[c]=(porCtx[c]||0)+ms;});});
+  const mins=dias.map(d=>d.min);
+  return {n:N,dias,mediana:hubMediana(mins),acima20:mins.filter(m=>m>20).length,
+    hoje:(o.dias[hoje]&&o.dias[hoje].ms||0)/60000,
+    telas:Object.entries(porCtx).map(([c,ms])=>({ctx:c,min:ms/60000})).sort((a,b)=>b.min-a.min)};
+}
+const hubMin=m=>m==null?"—":m<1?"menos de 1 min":Math.round(m).toLocaleString("pt-BR")+" min";
+function hubUsoTexto(reg,hoje){const r=hubUsoResumo(reg,hoje,14);
+  return "Tempo de uso medido neste aparelho: hoje "+hubMin(r.hoje)+(r.dias.length>1?" · mediana de "+r.dias.length+" dias com uso "+hubMin(r.mediana):"")+".";}
+
+// ---------------- estado da gravação (EV1.3, Q22) ----------------
+// A mesma etiqueta nos quatro apps, com texto junto da cor. Entrada: o que cada app sabe da própria gravação.
+// {falhaLocal, semNuvem (biblioteca da nuvem não carregou), login, enviando, online, pendente, erro, conflito, okMs}
+// Saída {k, t}: k ∈ local | nuvem | pendente | enviando | conflito | falha.
+function hubGravEstado(e,nowMs){
+  const s=e||{};
+  if(s.falhaLocal)return {k:"falha",t:"não gravado neste aparelho"};
+  if(s.semNuvem||!s.login)return {k:"local",t:"salvo neste aparelho"+(s.semNuvem&&s.login?" · nuvem indisponível":"")};
+  if(s.enviando)return {k:"enviando",t:"enviando…"};
+  if(s.conflito)return {k:"conflito",t:"conflito com outro aparelho · salvo aqui, tenta de novo"};
+  if(s.online===false)return s.pendente?{k:"pendente",t:"sem internet · salvo aqui, envia depois"}:{k:"nuvem",t:"na nuvem · sem internet agora"};
+  if(s.erro)return s.pendente?{k:"pendente",t:"sem conexão · salvo aqui, envia depois"}:{k:"falha",t:"falha ao falar com a nuvem"};
+  if(s.pendente)return {k:"pendente",t:"a enviar"};
+  const ago=s.okMs>0&&nowMs>0?Math.round((nowMs-s.okMs)/60000):null;
+  return {k:"nuvem",t:"na nuvem"+(ago==null?"":ago<1?" agora":ago<60?" há "+ago+" min":ago<2880?" há "+Math.round(ago/60)+" h":" há "+Math.round(ago/1440)+" dias")};
+}
+const HUB_GRAV_K=["local","nuvem","pendente","enviando","conflito","falha"];
+function hubGravHtml(s){const k=HUB_GRAV_K.includes(s&&s.k)?s.k:"local",t=String(s&&s.t||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+  return '<span class="hub-grav" data-k="'+k+'"><i aria-hidden="true"></i>'+t+"</span>";}
+
+// ---------------- gravação condicional (EV0.4 no Dieta; EV1.6 no Painel) ----------------
+// Lê a linha do usuário, mescla com o local e grava se o remoto ficou para trás. O update só vale se o _syncTs da linha
+// ainda é o que foi lido; se outro aparelho gravou no meio, relê, mescla e tenta de novo (até f.tent, padrão 3).
+// Primeira gravação por insert (chave duplicada 23505 = a linha nasceu em outro aparelho: reler).
+// f = {norm(d), merge(a,b,now), igual(a,b), vazio(d)}. Devolve {doc, enviado, erro, conflito?}.
+async function hubDocSync(client,tabela,userId,local,nowMs,device,f){
+  try{
+    for(let t=0;t<(f.tent||3);t++){
+      const r=await client.from(tabela).select("data").eq("user_id",userId).maybeSingle();
+      if(r.error)throw r.error;
+      const linha=!!r.data,remoto=linha?r.data.data:null,doc=f.merge(local,remoto,nowMs);
+      if(remoto&&f.igual(doc,remoto))return {doc:f.norm(remoto),enviado:false,erro:false};
+      if(!linha&&f.vazio(doc))return {doc,enviado:false,erro:false};
+      doc._syncTs=Math.max(nowMs,(+f.norm(remoto)._syncTs||0)+1);
+      if(!linha){
+        const w=await client.from(tabela).insert({user_id:userId,data:doc,updated_by_device:device||null});
+        if(!w.error)return {doc,enviado:true,erro:false};
+        if(w.error.code==="23505")continue;
+        throw w.error;
+      }
+      const lido=remoto&&remoto._syncTs!=null?String(remoto._syncTs):null;
+      let q=client.from(tabela).update({data:doc,updated_by_device:device||null}).eq("user_id",userId);
+      q=lido==null?q.is("data->>_syncTs",null):q.eq("data->>_syncTs",lido);
+      const w=await q.select("user_id");
+      if(w.error)throw w.error;
+      if(w.data&&w.data.length)return {doc,enviado:true,erro:false};
+    }
+    return {doc:f.norm(local),enviado:false,erro:true,conflito:true};
+  }catch(e){return {doc:f.norm(local),enviado:false,erro:true};}
+}
+
+// ---------------- navegador ----------------
+// Liga o medidor de uso. chave: "<app>_uso" no localStorage; ctx(): nome da tela atual. Devolve {le(), texto()}.
+function hubUsoInicia(chave,ctx){
+  const ler=()=>{try{return hubUsoNorm(JSON.parse(localStorage.getItem(chave)||"null"));}catch(e){return hubUsoNovo();}};
+  const gravar=r=>{try{localStorage.setItem(chave,JSON.stringify(r));}catch(e){}};
+  // aberto em segundo plano: a primeira vez que ficar visível conta como abertura (oculto=1 é "há muito tempo")
+  let desde=Date.now(),toque=Date.now(),oculto=document.visibilityState==="hidden"?1:0;
+  const ctxAgora=()=>{try{return String(ctx()||"outro");}catch(e){return "outro";}};
+  const tique=()=>{const agora=Date.now(),ms=hubUsoConta(desde,agora,document.visibilityState==="visible",toque);desde=agora;
+    if(ms>0)gravar(hubUsoSoma(ler(),hubDia(agora),ctxAgora(),ms));};
+  const abre=()=>{const h=hubDia(Date.now());gravar(hubUsoPoda(hubUsoAbre(ler(),h),h));};
+  ["pointerdown","keydown","scroll","touchstart"].forEach(ev=>addEventListener(ev,()=>{toque=Date.now();},{passive:true,capture:true}));
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="hidden"){tique();oculto=Date.now();}
+    else{if(oculto&&Date.now()-oculto>HUB_USO_OCIO)abre();oculto=0;desde=Date.now();toque=Date.now();}});
+  addEventListener("pagehide",tique);
+  setInterval(tique,HUB_USO_TICK);
+  if(document.visibilityState!=="hidden")abre();
+  return {le:ler,texto:()=>hubUsoTexto(ler(),hubDia(Date.now()))};
+}
+</script>
 <script id="calc">
 "use strict";
 const PN_DAY=864e5;
@@ -4217,9 +4353,12 @@ function pnDocMerge(a,b,nowMs){
   new Set([...Object.keys(A.dispensados),...Object.keys(B.dispensados)]).forEach(id=>{
     const x=A.dispensados[id],y=B.dispensados[id],v=!x?y:!y?x:(y.em>x.em?y:x);
     if(v&&!(v.off&&nowMs-v.em>90*PN_DAY))o.dispensados[id]=v;});
-  // estoque: item inteiro por id (vence o `em` mais novo); item apagado = lápide off:true, some depois de 90 dias
+  // estoque: por id vence o item com `em` mais novo; item apagado = lápide off:true, some depois de 90 dias.
+  // EV1.6 (v1.50): com os dois lados ativos, as compras se juntam uma a uma (pnComprasMerge), para duas compras feitas
+  // ao mesmo tempo no PC e no celular não se apagarem.
   new Set([...Object.keys(A.estoque.itens),...Object.keys(B.estoque.itens)]).forEach(id=>{
-    const x=A.estoque.itens[id],y=B.estoque.itens[id],v=!x?y:!y?x:((y.em||0)>(x.em||0)?y:x);
+    const x=A.estoque.itens[id],y=B.estoque.itens[id];let v=!x?y:!y?x:((y.em||0)>(x.em||0)?y:x);
+    if(x&&y&&!x.off&&!y.off)v={...v,compras:pnComprasMerge(x.compras,y.compras,nowMs)};
     if(v&&!(v.off&&nowMs-(v.em||0)>90*PN_DAY))o.estoque.itens[id]=v;});
   o.estoque.prazo=B.estoque.prazo.em>A.estoque.prazo.em?B.estoque.prazo:A.estoque.prazo;
   new Set([...Object.keys(A.cenarios),...Object.keys(B.cenarios)]).forEach(id=>{
@@ -4228,24 +4367,31 @@ function pnDocMerge(a,b,nowMs){
   o._syncTs=Math.max(A._syncTs,B._syncTs);
   return o;
 }
+// EV1.4 (v1.50): pacote da cópia do hub. docs: {control, tracker, dieta, painel} (documentos inteiros, como lidos);
+// lidoPor: {app: ms} da última leitura de cada um. Tira "push" (inscrições de aviso de cada aparelho). Nunca leva fotos.
+function pnCopiaHub(docs,lidoPor,o){const d=docs||{},L=lidoPor||{},sem=x=>{if(!x||typeof x!=="object")return null;const c={...x};delete c.push;return c;};
+  const apps={control:sem(d.control),tracker:sem(d.tracker),dieta:sem(d.dieta),painel:sem(d.painel)};
+  return {formato:"hub-copia",versao_formato:1,gerado_por:"Painel v"+((o&&o.versao)||"?"),gerado_em:new Date((o&&o.agora)||0).toISOString(),
+    lido_em:Object.fromEntries(Object.keys(apps).filter(k=>k!=="painel").map(k=>[k,L[k]?new Date(L[k]).toISOString():null])),
+    leia_me:"Cópia do hub: os documentos das tabelas control_data, tracker_data, dieta_data e painel_data, como o Painel os leu (lido_em). Sem fotos. Para restaurar um app, use o backup do próprio app; para recuperar um período, veja docs/Ensaio_Restauracao.md.",
+    apps,uso:{painel:(o&&o.uso)||null}};}
+// compras de um item: por id vence a de `em` mais novo (compra antiga sem em = 0); compra apagada = {id, off:true, em},
+// que some depois de 90 dias. Compra sem id (anterior à v1.50 não existe, mas por garantia) fica como está.
+function pnComprasMerge(a,b,nowMs){const m=new Map(),solto=[];
+  [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach(c=>{if(!c)return;if(!c.id){solto.push(c);return;}
+    const x=m.get(c.id);if(!x||(c.em||0)>(x.em||0))m.set(c.id,c);});
+  return [...m.values()].filter(c=>!(c.off&&nowMs-(c.em||0)>90*PN_DAY)).concat(solto);}
 // JSON com as chaves em ordem (para comparar documentos)
 const pnStable=x=>Array.isArray(x)?"["+x.map(pnStable).join(",")+"]":x&&typeof x==="object"?"{"+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+":"+pnStable(x[k])).join(",")+"}":JSON.stringify(x===undefined?null:x);
 // compara tudo menos o _syncTs (ordem das chaves não importa)
 function pnDocIgual(a,b){const s=d=>{const o=pnDocNorm(d);return pnStable({d:o.dispensados,e:o.estoque,c:o.cenarios});};return s(a)===s(b);}
 // Lê a linha do usuário, mescla com o local e grava se o remoto ficou para trás. Só toca a tabela painel_data.
-// → {doc, enviado, erro}
-async function pnDocSync(client,userId,local,nowMs,device){
-  try{
-    const r=await client.from("painel_data").select("data").eq("user_id",userId).maybeSingle();
-    if(r.error)throw r.error;
-    const remoto=r.data?r.data.data:null,doc=pnDocMerge(local,remoto,nowMs);
-    if(remoto&&pnDocIgual(doc,remoto))return {doc:pnDocNorm(remoto),enviado:false,erro:false};
-    if(!remoto&&!Object.keys(doc.dispensados).length&&!Object.keys(doc.estoque.itens).length&&!doc.estoque.prazo.em&&!Object.keys(doc.cenarios).length)return {doc,enviado:false,erro:false};
-    doc._syncTs=nowMs;
-    const w=await client.from("painel_data").upsert({user_id:userId,data:doc,updated_by_device:device||null},{onConflict:"user_id"});
-    if(w.error)throw w.error;
-    return {doc,enviado:true,erro:false};
-  }catch(e){return {doc:pnDocNorm(local),enviado:false,erro:true};}
+// EV1.6 (v1.50, CX-38): gravação condicional da base comum (hubDocSync, bloco hub-comum): o update só vale se ninguém
+// gravou depois da leitura; senão relê e mescla (até 3 vezes). O Painel é o único app aberto no PC e no celular.
+// → {doc, enviado, erro, conflito?}
+const pnDocVazio=d=>{const o=pnDocNorm(d);return !Object.keys(o.dispensados).length&&!Object.keys(o.estoque.itens).length&&!o.estoque.prazo.em&&!Object.keys(o.cenarios).length;};
+function pnDocSync(client,userId,local,nowMs,device){
+  return hubDocSync(client,"painel_data",userId,local,nowMs,device,{norm:pnDocNorm,merge:pnDocMerge,igual:pnDocIgual,vazio:pnDocVazio});
 }
 
 // ============================================================
@@ -4321,7 +4467,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.45";
+const APP_VERSION="1.50";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -4369,6 +4515,8 @@ const VIEWS=[
 const GRUPOS=[["semana","Semana","sem"],["corpo","Corpo","comp"],["saude","Saúde","seg"],["treino","Treino","tre"],["mais","Mais","mais"]];
 const viewOf=id=>VIEWS.find(v=>v.id===id)||VIEWS[0];
 let cur=viewOf((location.hash||"").slice(1)).id;
+// EV1.2 (v1.50): medidor de uso (bloco hub-comum). Só neste aparelho (painel_uso); vai na cópia do hub; nunca vai para a nuvem.
+const USO=hubUsoInicia("painel_uso",()=>cur);
 
 // ---------------- período global (preferência do aparelho) ----------------
 let per=lsGet("painel_periodo",{kind:"semana",off:0});
@@ -4421,14 +4569,19 @@ async function refresh(manual){
   docSync();
 }
 // ---------------- documento do Painel (painel_data): insights dispensados ----------------
-let PDOC=pnDocNorm(lsGet("painel_doc",null)),_docBusy=false,_docAgain=false;
+let PDOC=pnDocNorm(lsGet("painel_doc",null)),_docBusy=false,_docAgain=false,_docErr=false,_docConf=false,_docOk=0;
+// EV1.3 (v1.50): a etiqueta comum aos quatro apps para a gravação do documento do Painel (painel_data)
+const docEst=()=>hubGravEstado({semNuvem:_sbLib!=="ok",login:!!D.user,enviando:_docBusy,online:navigator.onLine,
+  pendente:!!lsGet("painel_doc_pend",false),erro:_docErr,conflito:_docConf,okMs:_docOk},Date.now());
 function docSave(doc){PDOC=pnDocNorm(doc);lsSet("painel_doc",PDOC);lsSet("painel_doc_pend",true);docSync();}
 async function docSync(){
   const c=sbClient();if(!c||!D.user)return;
   if(_docBusy){_docAgain=true;return;}
   _docBusy=true;
+  if(cur==="aju")render();
   const r=await pnDocSync(c,D.user.id,PDOC,Date.now(),navigator.userAgent.slice(0,80));
-  _docBusy=false;
+  _docBusy=false;_docErr=r.erro;_docConf=!!r.conflito;if(!r.erro)_docOk=Date.now();
+  if(cur==="aju"&&!_docAgain)render();
   // o que mudou aqui durante o envio não se perde: mescla o resultado com o PDOC atual (vence o mais novo por id)
   if(!r.erro){const novo=pnDocMerge(r.doc,PDOC,Date.now()),mudou=!pnDocIgual(novo,PDOC);if(!pnDocIgual(novo,r.doc))_docAgain=true;
     PDOC=novo;lsSet("painel_doc",PDOC);if(!_docAgain)localStorage.removeItem("painel_doc_pend");if(mudou)render();}
@@ -5169,9 +5322,11 @@ async function estAcao(act,el){
     const data=$("#cData").value,qtd=pnNum($("#cQtd").value),preco=pnNum($("#cPreco").value)||0;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(data||""))return toast("Confira a data");if(!(qtd>0))return toast("Informe a quantidade");if(preco<0)return toast("Confira o preço");
     if(data>pnKey(now))return toast("A data não pode ser no futuro");
-    estGrava({...it,compras:(it.compras||[]).concat([{id:pnUid(),data,qtd,preco}])});estCompra=null;render();toast("Compra salva");return;}
+    estGrava({...it,compras:(it.compras||[]).concat([{id:pnUid(),data,qtd,preco,em:now}])});estCompra=null;render();toast("Compra salva");return;}
   if(act==="est-compra-del"){const it=PDOC.estoque.itens[el.dataset.id];if(!it)return;const cid=el.dataset.cid,antes=it;
-    estGrava({...it,compras:(it.compras||[]).filter(cp=>cp.id!==cid)});render();toast("Compra apagada",()=>{estGrava(antes);render();});return;}
+    // EV1.6: compra apagada vira lápide (para a mescla compra a compra); o desfazer a traz de volta com em novo
+    estGrava({...it,compras:(it.compras||[]).map(cp=>cp.id===cid?{id:cid,off:true,em:Date.now()}:cp)});render();
+    toast("Compra apagada",()=>{const t2=Date.now();estGrava({...antes,compras:(antes.compras||[]).map(cp=>cp.id===cid?{...cp,em:t2}:cp)});render();});return;}
   if(act==="est-prazo"){const v=pnNum($("#ePrazo").value);if(!(v>=1&&v<=120))return toast("Prazo entre 1 e 120 dias");
     const d=pnDocNorm(PDOC);d.estoque.prazo={v:Math.round(v),em:now};d._syncTs=now;docSave(d);render();toast("Prazo salvo");return;}
 }
@@ -5398,7 +5553,10 @@ function viewAju(){
     <div class="card c6"><h2>Conta</h2><div class="cs">Leitura do Control e do Tracker pela nuvem</div>${conta}</div>
     <div class="card c6"><h2>Neste aparelho</h2><div class="cs">Retrato guardado para abrir sem internet</div>
       <dl class="kv"><dt>Retrato</dt><dd>${D.control||D.tracker||D.dieta?pnAgo(D.lido,now)+(idadeFontes().fontes.some(f=>f.defasada)?" · fontes com idades diferentes (veja ao lado)":""):"nenhum"}</dd><dt>Contas do Control</dt><dd class="num">v${esc(CTL_VER)}</dd><dt>Contas do Tracker</dt><dd class="num">v${esc(TRK_VER)}</dd><dt>Painel</dt><dd class="num">v${APP_VERSION}</dd></dl>
-      <div class="row"><button type="button" class="btn" data-act="limpar">Apagar o retrato deste aparelho</button></div></div>
+      <dl class="kv"><dt>Dados do Painel</dt><dd>${D.user?hubGravHtml(docEst()):"só neste aparelho (sem login)"}<small class="muted" style="display:block">estoque, cenários e insights dispensados</small></dd></dl>
+      <div class="row"><button type="button" class="btn" data-act="limpar">Apagar o retrato deste aparelho</button><button type="button" class="btn" data-act="copia-hub"${D.control||D.tracker||D.dieta?"":" disabled"}>Baixar cópia do hub</button></div>
+      <div class="cs" style="margin-top:8px">A cópia junta os quatro documentos do retrato (Control, Tracker, Dieta e Painel, sem fotos) num arquivo com data. Tem dados de saúde: guarde em lugar seu.</div>
+      <div class="hub-uso">${esc(USO.texto())} Vai junto na cópia do hub; nunca vai para a nuvem.</div></div>
     ${iaCardAju()}
     <div class="card c12"><h2>Insights dispensados</h2><div class="cs">Valem no PC e no celular (tabela própria do Painel). Cada um volta sozinho se piorar ou depois de ${PN_DISP_DIAS} dias.</div>${dispList()}</div>
     <div class="card c12"><h2>Dados disponíveis</h2><div class="cs">Tudo o que o Painel encontrou nos dois apps, e se há registro no período escolhido (${esc(range().rotulo)})</div>${fontesTable(PN_FONTES.map(f=>f[0]),range())}</div>
@@ -5418,6 +5576,14 @@ function dispList(){
   const now=Date.now(),l=Object.entries(PDOC.dispensados).filter(([,d])=>!d.off&&now-d.em<=PN_DISP_DIAS*PN_DAY).sort((a,b)=>b[1].em-a[1].em);
   if(!l.length)return `<div class="empty" style="padding:12px 0">Nenhum insight dispensado.</div>`;
   return `<div class="rows">${l.map(([id,d])=>`<div class="rw"><span>${esc(insNome(id))}<small>dispensado ${pnAgo(d.em,now)} como "${NIVEL_LBL[d.nivel]||d.nivel}" · volta em ${Math.max(0,Math.ceil(PN_DISP_DIAS-(now-d.em)/PN_DAY))} dias</small></span><button type="button" class="btn" data-reat="${esc(id)}" style="min-height:36px">Mostrar de novo</button></div>`).join("")}</div>`;
+}
+// EV1.4 (v1.50): cópia do hub — os quatro documentos do retrato num arquivo só (sem fotos e sem as inscrições de aviso,
+// que são de cada aparelho). Formato em pnCopiaHub (calc). O ensaio de restauração está em docs/Ensaio_Restauracao.md.
+function baixarCopiaHub(){
+  const pk=pnCopiaHub({control:D.control,tracker:D.tracker,dieta:D.dieta,painel:PDOC},D.lidoPor,{versao:APP_VERSION,agora:Date.now(),uso:USO.le()});
+  const b=new Blob([JSON.stringify(pk)],{type:"application/json"}),u=URL.createObjectURL(b),a=document.createElement("a");
+  a.href=u;a.download="hub_copia_"+pnKey(Date.now())+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+  toast("Cópia do hub baixada ("+Object.keys(pk.apps).filter(k=>pk.apps[k]).length+" de 4 apps)");
 }
 const CTL_VER=(document.getElementById("calc-control").textContent.match(/Control v([\d.]+)/)||[])[1]||"?";
 const TRK_VER=(document.getElementById("calc-tracker").textContent.match(/Tracker v([\d.]+)/)||[])[1]||"?";
@@ -5462,6 +5628,7 @@ document.addEventListener("click",async e=>{
   if(act==="todos"){insTodos=!insTodos;render();return;}
   if(act==="agora"){refresh(true);return;}
   if(act==="sair"){const c=sbClient();try{await c.auth.signOut();}catch(err){}D.user=null;renderSync();render();toast("Saiu — o retrato continua neste aparelho");return;}
+  if(act==="copia-hub"){baixarCopiaHub();return;}
   if(act==="limpar"){await idbClear();setData(null,null);D.lido=0;D.lidoPor={};render();renderSync();toast("Retrato apagado deste aparelho");if(D.user)refresh(false);return;}
 });
 document.addEventListener("change",e=>{if(e.target.id==="linMed"){linMedida=e.target.value;drawLin();}if(e.target.id==="relDias"){relDias=+e.target.value;render();}});
