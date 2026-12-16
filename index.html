@@ -210,6 +210,7 @@ button.tag{cursor:pointer}button.tag:hover{color:var(--act)}
 .btn.sm{min-height:34px;padding:4px 10px;font-size:var(--fs-2)}
 .etab td small{display:block;font-size:var(--fs-1);color:var(--faint)}
 .etab tr.sub td{padding-top:0;border-bottom:1px solid var(--line)}
+.etab tr.foco td{background:var(--act-bg)}   /* EV3.4: item aberto pelo atalho do Control */
 .chipc{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-1);color:var(--muted);background:var(--panel-2);border-radius:var(--r-pill);padding:2px 4px 2px 10px;margin:0 6px 6px 0;font-family:'IBM Plex Mono',monospace}
 .chipc .x{background:none;border:0;color:var(--muted);cursor:pointer;width:24px;height:24px;border-radius:50%;font-size:var(--fs-4);line-height:1}.chipc .x:hover{color:var(--txt);background:var(--panel-3)}
 .sl{margin:12px 0}.sl label{display:flex;justify-content:space-between;font-size:var(--fs-3);color:var(--muted);margin-bottom:4px}.sl label b{color:var(--txt);font-family:'IBM Plex Mono',monospace;font-weight:500}
@@ -348,11 +349,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.97</div>
+<div id="verFooter" hidden>Painel · v1.99</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v8.01 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v8.11 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1819,7 +1820,7 @@ const RETEST_BY_TIER={1:120,2:180,3:365};
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.51 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.52 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -3348,6 +3349,24 @@ function plantaoCompara(sessoes,now,papel,dias){
 const hubDia=ms=>{const d=new Date(ms);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 const hubDiaMais=(dia,n)=>{const [y,m,d]=dia.split("-").map(Number);return hubDia(new Date(y,m-1,d+n,12).getTime());};
 
+const hubDiaValido=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&hubDiaMais(d,0)===d;
+
+// ---------------- atalhos entre os apps (EV3.4, CX-34) ----------------
+// Endereço "#chave=valor&chave=valor" (valores com encodeURIComponent), lido por cada app ao abrir: Dieta #dia=&R=,
+// Tracker #sessao=, Painel #estoque=, Control #v=&dia= (a volta para a tela e a data de onde saiu). Mesma origem: os
+// caminhos são relativos. O retorno do link de acesso do Supabase (access_token…) nunca é tratado como atalho.
+const HUB_APPS={control:"../op/",tracker:"../trckz/",dieta:"../dt/",painel:"../pnl/"};
+function hubAtalhoLe(hash){
+  const h=String(hash||"").replace(/^#/,"");if(!h.includes("=")||/(^|&)(access_token|refresh_token|error|error_code|type)=/.test(h))return null;
+  const o={};for(const p of h.split("&")){const i=p.indexOf("=");if(i<1)continue;try{o[decodeURIComponent(p.slice(0,i))]=decodeURIComponent(p.slice(i+1));}catch(e){}}
+  return Object.keys(o).length?o:null;
+}
+function hubAtalho(app,params){
+  const base=HUB_APPS[app];if(!base)return null;
+  const q=Object.keys(params||{}).filter(k=>params[k]!=null&&params[k]!=="").map(k=>encodeURIComponent(k)+"="+encodeURIComponent(params[k])).join("&");
+  return base+(q?"#"+q:"");
+}
+
 // ---------------- medidor de uso (EV1.2, Q3 e Q58) ----------------
 // Mede o tempo em primeiro plano com toque no último minuto, por dia e por contexto (tela). Fica só no aparelho
 // (chave <app>_uso), vai junto na exportação e nunca vai para a nuvem. Não mede o que se faz, só quanto tempo.
@@ -4691,7 +4710,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.97";
+const APP_VERSION="1.99";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -4881,11 +4900,17 @@ function renderSync(){
   else{const it=idadeTxt(now);st=it?"off":"ok";txt="Lido "+pnAgo(idadeFontes().max||D.lido,now)+it;}
   b.dataset.st=st;t.textContent=txt;b.title="Estado dos dados"+(it2=>it2?": "+it2:"")(idadeFontes().fontes.map(f=>f.nome+" lido "+pnAgo(f.ms,now)).join(", "));
 }
+// EV3.4 (v1.98, CX-34): atalho do Control (hubAtalho): #estoque=<droga> abre Estoque e custo com o item em destaque (pelo nome,
+// sem diferenciar maiúsculas). Sem item com esse nome, o cartão avisa e oferece + Item. true = era atalho.
+let estFoco=null,_estRolou=false;
+const estFocoDe=i=>estFoco!=null&&String(i.droga||"").trim().toLowerCase()===estFoco.trim().toLowerCase();
+function atalhoAbre(){const p=hubAtalhoLe(location.hash);if(!p||p.estoque==null)return false;estFoco=String(p.estoque);_estRolou=false;goView("est");return true;}
 function goView(id){
+  if(viewOf(id).id!=="est")estFoco=null;
   cur=viewOf(id).id;
   if(location.hash.slice(1)!==cur)history.replaceState(null,"","#"+cur);
   const doMenu=!!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".side,.tabbar,#subtabs"));
-  render();window.scrollTo(0,0);
+  window.scrollTo(0,0);render();   // CX-146 (v1.99): topo antes de desenhar, para a rolagem até o item do atalho (render) ser a última
   if(doMenu)$("#main").focus({preventScroll:true});   // teclado e leitor de tela seguem para o conteúdo
 }
 
@@ -5509,13 +5534,14 @@ function viewEst(){
   const st=pnEstoque(c,PDOC.estoque,tRef),cd=pnCustoDoses(c,PDOC.estoque,tRef),insAll=pnInsights(c,trkData(),tRef,FICHAS,PDOC.estoque,dtaData()).filter(i=>i.dom==="ext");
   const prox=st.itens.find(i=>i.dias!=null&&i.restante>=0),custoSem=st.itens.reduce((s,i)=>s+(i.custoSem||0),0),ano=pnKey(tRef).slice(0,4);
   const gastoAno=st.itens.reduce((s,i)=>s+i.compras.filter(cp=>cp.data.slice(0,4)===ano).reduce((a,cp)=>a+(cp.preco||0),0),0);
-  const linhas=st.itens.map(i=>`<tr><td><b>${esc(i.droga)}</b><small>${esc((PN_FORMAS.find(f=>f[0]===i.forma)||[,""])[1])} de ${i.mgUn!=null?pnF(i.mgUn,i.mgUn%1?1:0)+" mg":"—"} · ${i.compras.length} ${i.compras.length===1?"compra":"compras"}</small></td>
+  const foco=estFoco!=null&&st.itens.some(estFocoDe);
+  const linhas=st.itens.map(i=>`<tr${estFocoDe(i)?' class="foco" id="estFoco"':""}><td><b>${esc(i.droga)}</b><small>${esc((PN_FORMAS.find(f=>f[0]===i.forma)||[,""])[1])} de ${i.mgUn!=null?pnF(i.mgUn,i.mgUn%1?1:0)+" mg":"—"} · ${i.compras.length} ${i.compras.length===1?"compra":"compras"}</small></td>
       <td class="n">${i.restante==null?"—":`<span class="${i.restante<0?"dn":""}">${pnF(i.restante,0)} mg</span><small>${i.unidades!=null&&i.restante>=0?"~"+pnF(i.unidades,1)+" un.":""}</small>`}</td>
       <td class="n hide-m">${i.ritmo?pnF(i.ritmo*7,0)+" mg/sem":"—"}<small>${esc(i.base)}</small></td>
       <td class="n">${i.dias==null?"—":i.restante<0?'<span class="dn">passou</span>':`<span class="${i.dias<=st.prazo?"dn":""}">${Math.round(i.dias)} d</span><small>${pnFmtDate(pnKey(i.fim))}</small>`}</td>
       <td class="n hide-m">${i.custoSem!=null?pnBRL(i.custoSem):"—"}</td>
 </tr>
-      <tr class="sub"><td colspan="5">${i.compras.map(cp=>`<span class="chipc">${pnFmtDate(cp.data)} · ${pnF(cp.qtd,cp.qtd%1?1:0)} un. · ${cp.preco>0?pnBRL(cp.preco):"sem preço"}<button type="button" class="x" data-act="est-compra-del" data-id="${esc(i.id)}" data-cid="${esc(cp.id||"")}" aria-label="Apagar compra de ${pnFmtDate(cp.data)}">×</button></span>`).join("")}
+      <tr class="sub${estFocoDe(i)?" foco":""}"><td colspan="5">${i.compras.map(cp=>`<span class="chipc">${pnFmtDate(cp.data)} · ${pnF(cp.qtd,cp.qtd%1?1:0)} un. · ${cp.preco>0?pnBRL(cp.preco):"sem preço"}<button type="button" class="x" data-act="est-compra-del" data-id="${esc(i.id)}" data-cid="${esc(cp.id||"")}" aria-label="Apagar compra de ${pnFmtDate(cp.data)}">×</button></span>`).join("")}
         <span class="eact"><button type="button" class="btn sm" data-act="est-compra" data-id="${esc(i.id)}">+ compra</button><button type="button" class="btn sm" data-act="est-edit" data-id="${esc(i.id)}">Editar</button></span></td></tr>
       ${estCompra===i.id?`<tr><td colspan="5">${compraForm(i)}</td></tr>`:""}`).join("");
   return `<div class="g12">${semDados()}
@@ -5528,6 +5554,7 @@ function viewEst(){
     </div>
     ${estEdit?estForm(estEdit==="novo"?null:(PDOC.estoque.itens[estEdit]||null)):""}
     <div class="card c12"><div class="ch"><h2>Estoque</h2><span class="sp"></span>${estEdit?"":`<button type="button" class="btn pri" data-act="est-novo">+ Item</button>`}</div>
+      ${estFoco!=null&&!foco?`<div class="cs" style="color:var(--amber)">Sem item de estoque para «${esc(estFoco)}». Cadastre em + Item para acompanhar quando acaba.</div>`:""}
       <div class="cs">Restante = comprado − mg das doses registradas no Control desde a 1ª compra. Ritmo pelas doses dos últimos 28 dias (ou pela dose e cadência do cadastro). Guardado só na tabela do Painel; vale no PC e no celular.</div>
       ${st.itens.length?`<div style="overflow-x:auto"><table class="etab"><thead><tr><th>Item</th><th class="n">Restante</th><th class="n hide-m">Ritmo</th><th class="n">Acaba em</th><th class="n hide-m">Custo/sem</th></tr></thead><tbody>${linhas}</tbody></table></div>`
         :`<div class="empty">Nenhum item. Toque em "+ Item" e escolha uma droga do cadastro do Control.</div>`}
@@ -5842,6 +5869,7 @@ function render(){
   const v=viewOf(cur),fn=VIEW_FN[v.id];
   $("#main").innerHTML=`<section class="view on" id="v-${v.id}">${fn?fn[0]():viewFase(v)}</section>`;
   if(fn&&fn[1])try{fn[1]();}catch(e){console.error(e);}
+  if(v.id==="est"&&estFoco!=null&&!_estRolou){const el=document.getElementById("estFoco");if(el){el.scrollIntoView({block:"center"});_estRolou=true;}}   // EV3.4
 }
 let _rz=null;window.addEventListener("resize",()=>{clearTimeout(_rz);_rz=setTimeout(()=>{for(const k in charts)charts[k].resize();},150);});
 
@@ -5884,11 +5912,11 @@ document.addEventListener("keydown",e=>{const r=e.target.closest&&e.target.close
 $("#perPrev").onclick=()=>{per.off--;lsSet("painel_periodo",per);render();};
 $("#perNext").onclick=()=>{if(per.off<0){per.off++;lsSet("painel_periodo",per);render();}};
 $("#syncBtn").onclick=()=>{if(D.user&&_sbLib==="ok")refresh(true);else goView("aju");};
-window.addEventListener("hashchange",()=>{const id=location.hash.slice(1);if(id&&!id.includes("access_token")&&id!==cur)goView(id);});
+window.addEventListener("hashchange",()=>{if(atalhoAbre())return;const id=location.hash.slice(1);if(id&&!id.includes("access_token")&&id!==cur)goView(id);});
 
 // ---------------- boot ----------------
 (async()=>{
-  render();renderSync();
+  if(!atalhoAbre())render();renderSync();   // EV3.4: aberto por um atalho do Control
   const c=await idbGet("docs");
   if(c&&(c.control||c.tracker||c.dieta)){setData(c.control,c.tracker,c.dieta);D.lido=c.lido||0;D.lidoPor=c.lidoPor||{control:D.lido,tracker:D.lido,dieta:D.lido};D.cache=true;
     const fz=await idbGet("fontes");if(fz){D.lido=Math.max(D.lido,+fz.lido||0);D.lidoPor={...D.lidoPor,...(fz.lidoPor||{})};D.tentado=+fz.tentado||0;D.erros=Array.isArray(fz.erros)?fz.erros:[];}render();renderSync();try{performance.mark("painel-retrato");}catch(e){}}
