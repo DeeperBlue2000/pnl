@@ -20,10 +20,24 @@ self.addEventListener("activate", e => {
     .then(() => self.clients.claim()));
 });
 
+// CX-147 (v2.42): sem rede e sem a cópia guardada, em vez do erro do navegador, uma página curta que explica e volta para
+// o app de onde veio (o Control guarda a tela e a data no próprio endereço antes de sair, então "Voltar" cai no mesmo ponto).
+function paginaOffline() {
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel indisponível</title><style>body{margin:0;background:#121417;color:#E6E9ED;font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+main{max-width:340px;padding:24px;background:#1B1F24;border-radius:12px;margin:16px}h1{font-size:18px;margin:0 0 8px}p{color:#A3ABB6;margin:0 0 16px}
+button{display:block;width:100%;min-height:48px;margin-top:8px;border-radius:8px;font:inherit;cursor:pointer;border:1px solid #6FA8FF}
+.pri{background:#6FA8FF;color:#121417}.sec{background:transparent;color:#6FA8FF}</style></head><body><main>
+<h1>Painel indisponível sem internet</h1><p>Este aparelho ainda não tem uma cópia do Painel para abrir sem conexão. Volte para o app de onde veio, que reabre na mesma tela e data, e tente de novo com internet.</p>
+<button class="pri" onclick="history.length>1?history.back():location.replace('../op/')">Voltar</button><button class="sec" onclick="location.reload()">Tentar de novo</button>
+</main></body></html>`;
+  return new Response(html, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
 function networkFirstShell(req) {
   return caches.open(CACHE).then(cache => new Promise(resolve => {
     let done = false;
-    const fallback = () => cache.match(SHELL).then(hit => { if (!done) { done = true; resolve(hit || Response.error()); } });
+    const fallback = () => cache.match(SHELL).then(hit => { if (!done) { done = true; resolve(hit || paginaOffline()); } });
     const timer = setTimeout(fallback, NET_TIMEOUT);
     fetch(req, { cache: "no-cache" }).then(resp => {
       clearTimeout(timer);
