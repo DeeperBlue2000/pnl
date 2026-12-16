@@ -348,11 +348,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.81</div>
+<div id="verFooter" hidden>Painel · v1.93</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.71 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.81 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1353,14 +1353,19 @@ function dietaLogPatch(log,entries,desde,pulseG,dias){
   // EV4.1 (v7.70): pulseG pode ser um número ou uma função dia → gramas (o mínimo que valia em cada dia)
   const out=JSON.parse(JSON.stringify(log||{})),soma={},tot={},ch={add:[],upd:[],del:[],manual:[],kcal:[]},pgDe=k=>{const v=typeof pulseG==="function"?pulseG(k):pulseG;return v>0?v:30;};
   const ds=dias&&typeof dias==="object"?dias:{},r1=v=>Math.round(v*10)/10;
-  for(const e of Object.values(entries&&typeof entries==="object"?entries:{})){
-    if(!e||e.off||typeof e.dia!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e.dia)||!/^R[1-8]$/.test(e.R||"")||(desde&&e.dia<desde))continue;
+  // EV4.2 (v7.80): estimativa de proteína do Dieta (ref "est") só conta se a refeição não tem alimento detalhado (os
+  // alimentos substituem) e, valendo, deixa as calorias do dia desconhecidas (regra do dtEfetivos do Dieta)
+  const val=Object.values(entries&&typeof entries==="object"?entries:{}).filter(e=>e&&!e.off&&typeof e.dia==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.dia)&&/^R[1-8]$/.test(e.R||"")&&!(desde&&e.dia<desde));
+  const det=new Set(val.filter(e=>e.ref!=="est").map(e=>e.dia+"|"+e.R));
+  for(const e of val){
+    const est=e.ref==="est";if(est&&det.has(e.dia+"|"+e.R))continue;
     (soma[e.dia]=soma[e.dia]||{})[e.R]=((soma[e.dia]||{})[e.R]||0)+(+e.p||0);
-    const t=tot[e.dia]=tot[e.dia]||{kcal:0,p:0,c:0,l:0,n:0};t.kcal+=+e.kcal||0;t.p+=+e.p||0;t.c+=+e.c||0;t.l+=+e.l||0;t.n++;
+    const t=tot[e.dia]=tot[e.dia]||{kcal:0,p:0,c:0,l:0,n:0};t.kcal+=+e.kcal||0;t.p+=+e.p||0;t.c+=+e.c||0;t.l+=+e.l||0;t.n++;if(est)t.desc=true;
   }
   // I3 (v6.70): total do dia (só leitura) em log[dia].dieta = {kcal, p, c, l, n, completo}; some quando o Dieta não tem mais o dia
   for(const k of Object.keys(out)){const d=out[k];if(d&&d.dieta&&!(desde&&k<desde)&&!tot[k]){delete d.dieta;ch.kcal.push(k);}}
-  for(const k of Object.keys(tot).sort()){const t=tot[k],c=ds[k],v={kcal:Math.round(t.kcal),p:r1(t.p),c:r1(t.c),l:r1(t.l),n:t.n,completo:!!(c&&!c.off&&c.completo)};
+  for(const k of Object.keys(tot).sort()){const t=tot[k],c=ds[k],v={kcal:t.desc?null:Math.round(t.kcal),p:r1(t.p),c:t.desc?null:r1(t.c),l:t.desc?null:r1(t.l),n:t.n,completo:!!(c&&!c.off&&c.completo)};
+    if(t.desc)v.kcalDesc=true;   // EV4.2: calorias (e carboidrato e gordura) desconhecidas
     const d=out[k]||(out[k]={});if(JSON.stringify(d.dieta)===JSON.stringify(v))continue;d.dieta=v;ch.kcal.push(k);}
   for(const k of Object.keys(out)){
     const d=out[k],src=d&&d.protSrc;if(!src||(desde&&k<desde))continue;
@@ -1381,10 +1386,14 @@ function dietaLogPatch(log,entries,desde,pulseG,dias){
 }
 // I3 (v6.70): calorias do app Dieta nos n dias até `ate` — médias só dos dias que o usuário marcou como completos lá
 // (dia parcial subestima). Sem dia completo: médias null.
+// v7.81 (CX-139): completos = dias fechados no Dieta (contagem e média de proteína); kcalDias = os fechados sem estimativa de
+// proteína (kcalDesc), os únicos nas médias de calorias, carboidrato e gordura
 function dietaKcal(log,ate,n){
-  const o={dias:0,completos:0,kcal:null,p:null,c:null,l:null},s={kcal:0,p:0,c:0,l:0};
-  for(let i=0;i<n;i++){const d=(log||{})[addDaysKey(ate,-i)],v=d&&d.dieta;if(!v)continue;o.dias++;if(!v.completo)continue;o.completos++;for(const k in s)s[k]+=+v[k]||0;}
-  if(o.completos)for(const k in s)o[k]=k==="kcal"?Math.round(s[k]/o.completos):Math.round(s[k]/o.completos*10)/10;
+  const o={dias:0,completos:0,kcalDias:0,kcal:null,p:null,c:null,l:null},s={kcal:0,p:0,c:0,l:0};
+  for(let i=0;i<n;i++){const d=(log||{})[addDaysKey(ate,-i)],v=d&&d.dieta;if(!v)continue;o.dias++;if(!v.completo)continue;o.completos++;s.p+=+v.p||0;
+    if(v.kcalDesc)continue;o.kcalDias++;s.kcal+=+v.kcal||0;s.c+=+v.c||0;s.l+=+v.l||0;}
+  if(o.completos)o.p=Math.round(s.p/o.completos*10)/10;
+  if(o.kcalDias){o.kcal=Math.round(s.kcal/o.kcalDias);o.c=Math.round(s.c/o.kcalDias*10)/10;o.l=Math.round(s.l/o.kcalDias*10)/10;}
   return o;
 }
 
@@ -4146,7 +4155,7 @@ function pnAdesaoCtx(ctl,nowMs,dta){
   const idsMemo={},idsAt=k=>idsMemo[k]||(idsMemo[k]=CTL.suppReqIds(CTL.suppScheduleAt(C.suppVersions,C.suppSchedule,k)));
   const T=C.training||{},pat=T.pattern&&T.pattern.length?T.pattern:CTL.TRAIN_PATTERN_DEF;
   const doseDias=new Set();(C.injections||[]).concat(C.glp1||[]).forEach(i=>{if(i&&i.date)doseDias.add(pnKey(+new Date(i.date)));});
-  const dd={};if(dta)pnDietaDias(dta).forEach(d=>{if(d.completo)dd[d.k]=d;});   // I2: só dias completos do app Dieta
+  const dd={};if(dta)pnDietaDias(dta).forEach(d=>{if(d.kcalOk)dd[d.k]=d;});   // I2: só dias completos do app Dieta (sem estimativa: a nota é de calorias, CX-135)
   // CX-27 (v1.70): água do Dieta a partir do corte, lida do próprio Dieta (ou da cópia do Control sem ele); antes, a do Control
   const aguaCopia=dta?CTL.dietaAguaCopia(dta.agua,dta.metas,dta.hist):(S.dietaAgua||null);
   return {C,ids,idsAt,items,metaProt:meta,protCopia,hoje,pulse,agua:S.waterTarget||4000,aguaCopia,pat,anchor:T.anchor||null,log:T.log||{},doseDias,dta,dd};
@@ -4377,8 +4386,8 @@ function pnPacoteSemana(ctl,trk,F,est,nowMs,rotulo,disp,dta){
   const p=cp.peso;
   if(p.cur!=null)L.push("- Peso de tendência "+pnF(p.cur,1)+" kg; ritmo 28 d "+(p.ratePct!=null?pnF(p.ratePct,2,true)+" %/sem":"—")+(p.meta!=null?"; meta "+pnF(p.meta,1)+" kg":""));
   if(cp.qual&&!cp.qual.so1)L.push("- Bioimpedâncias "+pnFmtDate(cp.qual.de.k)+" → "+pnFmtDate(cp.qual.ate.k)+": %GC "+pnF(cp.qual.de.bf,1)+" → "+pnF(cp.qual.ate.bf,1)+"; gordura "+pnF(cp.qual.dFat,1,true)+" kg; magra "+pnF(cp.qual.dLean,1,true)+" kg");
-  if(dt&&dt.c7)L.push("- Calorias 7 d (app Dieta): média "+pnF(dt.kcal7)+" kcal em "+dt.c7+" dias completos de "+dt.n7+" com registro"+(dt.cm7?"; meta média "+pnF(dt.meta7)+" kcal (a vigente em cada dia; atual "+pnF(dt.meta)+")":"")+(dt.naMeta!=null?"; calorias na meta (28 d) "+dt.naMeta+"%":""));
-  else if(dt)L.push("- Calorias 7 d (app Dieta): nenhum dia completo ("+dt.n7+" com registro)");
+  if(dt&&dt.ck7)L.push("- Calorias 7 d (app Dieta): média "+pnF(dt.kcal7)+" kcal em "+dt.ck7+" dias completos"+(dt.ck7<dt.c7?" com calorias conhecidas (de "+dt.c7+" completos; "+(dt.c7-dt.ck7)+" com estimativa de proteína)":"")+" de "+dt.n7+" com registro"+(dt.cm7?"; meta média "+pnF(dt.meta7)+" kcal (a vigente em cada dia; atual "+pnF(dt.meta)+")":"")+(dt.naMeta!=null?"; calorias na meta (28 d) "+dt.naMeta+"%":""));
+  else if(dt)L.push("- Calorias 7 d (app Dieta): nenhum dia completo"+(dt.c7?" com calorias conhecidas ("+dt.c7+" completos com estimativa de proteína; ":" (")+dt.n7+" com registro)");
   if(cp.prot.n)L.push("- Proteína 28 d (dias fechados no Dieta): média "+pnF(cp.prot.media)+" g/dia; "+cp.prot.ok+" de "+cp.prot.n+" dias na meta do Dieta (atual "+pnF(cp.prot.meta)+" g)");
   if(sg.pa)L.push("- Pressão "+sg.pa.sys+"/"+sg.pa.dia+" ("+sg.pa.cls.lbl+", "+(sg.pa.mode==="avg7"?"média 7 d":"1 leitura")+")");
   if(sg.hct)L.push("- Hematócrito "+pnF(sg.hct.v,1)+"% em "+pnFmtDate(sg.hct.date)+" (teto "+pnF(sg.hct.uln,0)+")");
@@ -4565,11 +4574,16 @@ function pnDocSync(client,userId,local,nowMs,device){
 // marcou como completos entram em médias e na adesão (dia parcial subestima). Mudou o formato lá: mude aqui e o teste.
 // ============================================================
 const PN_DIETA={tol:0.10,tol2:0.20,min7:3,minGrupo:3};
+// EV4.2 (v1.90): estimativa de proteína do Dieta (ref "est") só conta se a refeição não tem alimento detalhado; valendo,
+// as calorias do dia ficam desconhecidas (kcalDesc). v1.91 (CX-135): completo continua sendo o fechamento manual (vale para
+// proteína e contagens); kcalOk = completo e sem estimativa, o que entra nas contas de calorias
 function pnDietaDias(dta){
   const L=(dta&&dta.log)||{},ds=(dta&&dta.dias)||{},m={},r1=v=>Math.round(v*10)/10;
-  Object.values(L).forEach(e=>{if(!e||e.off||typeof e.dia!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e.dia))return;
-    const d=m[e.dia]||(m[e.dia]={k:e.dia,kcal:0,p:0,c:0,l:0,n:0,completo:false});d.kcal+=+e.kcal||0;d.p+=+e.p||0;d.c+=+e.c||0;d.l+=+e.l||0;d.n++;});
-  return Object.values(m).map(d=>{const c=ds[d.k];return {...d,kcal:Math.round(d.kcal),p:r1(d.p),c:r1(d.c),l:r1(d.l),completo:!!(c&&!c.off&&c.completo)};}).sort((a,b)=>a.k<b.k?-1:1);
+  const val=Object.values(L).filter(e=>e&&!e.off&&typeof e.dia==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.dia));
+  const det=new Set(val.filter(e=>e.ref!=="est").map(e=>e.dia+"|"+e.R));
+  val.forEach(e=>{const est=e.ref==="est";if(est&&det.has(e.dia+"|"+e.R))return;
+    const d=m[e.dia]||(m[e.dia]={k:e.dia,kcal:0,p:0,c:0,l:0,n:0,completo:false});d.kcal+=+e.kcal||0;d.p+=+e.p||0;d.c+=+e.c||0;d.l+=+e.l||0;d.n++;if(est)d.kcalDesc=true;});
+  return Object.values(m).map(d=>{const c=ds[d.k];return {...d,kcal:Math.round(d.kcal),p:r1(d.p),c:r1(d.c),l:r1(d.l),completo:!!(c&&!c.off&&c.completo),kcalOk:!!(c&&!c.off&&c.completo)&&!d.kcalDesc};}).sort((a,b)=>a.k<b.k?-1:1);
 }
 // meta de kcal vigente no dia: a última mudança do histórico com de ≤ dia; sem histórico, a meta atual
 function pnKcalMeta(dta,k){
@@ -4583,11 +4597,13 @@ function pnDieta(dta,ctl,nowMs){
   const hoje=pnKey(nowMs),dias=pnDietaDias(dta).filter(d=>d.k<=hoje);if(!dias.length)return null;
   const win=n=>dias.filter(d=>d.k>pnAddDays(hoje,-n)),comp=a=>a.filter(d=>d.completo);
   const med=(a,f)=>a.length?a.reduce((s,d)=>s+d[f],0)/a.length:null;
-  const w7=win(7),w28=win(28),c7=comp(w7),c28=comp(w28),notas=c28.map(d=>pnKcalNota(d.kcal,pnKcalMeta(dta,d.k))).filter(v=>v!=null);
+  // CX-135 (v1.91): proteína e treino × outros pelos dias fechados (c7, c28); calorias só pelos fechados sem estimativa (k7, k28);
+  // CX-137 (v1.92): ck7/ck28 = quantos dias entraram nas médias de calorias (card e relatório)
+  const w7=win(7),w28=win(28),c7=comp(w7),c28=comp(w28),k7=c7.filter(d=>d.kcalOk),k28=c28.filter(d=>d.kcalOk),notas=k28.map(d=>pnKcalNota(d.kcal,pnKcalMeta(dta,d.k))).filter(v=>v!=null);
   const T=((ctl||{}).training||{}).log||{},tr=c28.filter(d=>T[d.k]&&T[d.k].type==="train"),ou=c28.filter(d=>!(T[d.k]&&T[d.k].type==="train"));
   // CX-01 (v1.24): meta vigente em cada dia completo; consumo × meta só nos dias que têm meta (a meta muda no meio da semana)
-  const comMeta=a=>a.map(d=>({...d,meta:pnKcalMeta(dta,d.k)})).filter(d=>d.meta>0),m7=comMeta(c7),m28=comMeta(c28);
-  return {dias,ult:dias[dias.length-1].k,n7:w7.length,c7:c7.length,kcal7:med(c7,"kcal"),p7:med(c7,"p"),n28:w28.length,c28:c28.length,kcal28:med(c28,"kcal"),p28:med(c28,"p"),
+  const comMeta=a=>a.map(d=>({...d,meta:pnKcalMeta(dta,d.k)})).filter(d=>d.meta>0),m7=comMeta(k7),m28=comMeta(k28);
+  return {dias,ult:dias[dias.length-1].k,n7:w7.length,c7:c7.length,ck7:k7.length,ck28:k28.length,kcal7:med(k7,"kcal"),p7:med(c7,"p"),n28:w28.length,c28:c28.length,kcal28:med(k28,"kcal"),p28:med(c28,"p"),
     cm7:m7.length,kcalM7:med(m7,"kcal"),meta7:med(m7,"meta"),cm28:m28.length,kcalM28:med(m28,"kcal"),meta28:med(m28,"meta"),
     meta:pnKcalMeta(dta,hoje),naMeta:notas.length?Math.round(notas.reduce((s,v)=>s+v,0)/notas.length*100):null,nNotas:notas.length,
     treino:{n:tr.length,p:med(tr,"p")},outros:{n:ou.length,p:med(ou,"p")},metaProt:CTL.dietaProtEm((ctl&&ctl.settings&&ctl.settings.dietaProt)||CTL.dietaProtCopia(dta&&dta.metas,dta&&dta.hist),hoje,hoje)};   // CX-24: a meta do Dieta (cópia do Control, como no pnAdesaoCtx)
@@ -4632,7 +4648,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.81";
+const APP_VERSION="1.93";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -5096,12 +5112,13 @@ function ingCard(dt,tRef){
   return `<div class="card c12"><h2>Ingestão e peso</h2><div class="cs">kcal por dia no app Dieta (dias parciais em cinza: não entram nas médias), meta do Dieta e peso de tendência do Control. Últimas 8 semanas até ${pnFmtDate(pnKey(tRef))}.</div>
     <div class="legend"><span><i style="background:var(--s1)"></i>Dia completo</span><span><i style="background:${COR.bal}"></i>Dia parcial</span><span><i class="dash" style="color:${COR.txt}"></i>Meta</span><span><i style="background:var(--s2)"></i>Peso de tendência</span></div>
     <div class="chartbox" style="height:240px"><canvas id="chCompIng" role="img" aria-label="Calorias por dia e peso de tendência"></canvas></div>
-    <div class="rows" style="margin-top:8px"><div class="rw"><span>Média 7 dias<small>${dt.c7} dias completos de ${dt.n7} com registro</small></span><span class="num">${dt.kcal7!=null?pnF(dt.kcal7)+" kcal":"—"}</span></div>
-      <div class="rw"><span>Média 28 dias<small>${dt.c28} dias completos de ${dt.n28}</small></span><span class="num">${dt.kcal28!=null?pnF(dt.kcal28)+" kcal":"—"}</span></div>
+    <div class="rows" style="margin-top:8px"><div class="rw"><span>Média 7 dias<small>${dt.ck7===dt.c7?dt.c7+" dias completos de "+dt.n7+" com registro":dt.ck7+" "+(dt.ck7===1?"dia":"dias")+" com calorias conhecidas (de "+dt.c7+" completos; "+dt.n7+" com registro)"}</small></span><span class="num">${dt.kcal7!=null?pnF(dt.kcal7)+" kcal":"—"}</span></div>
+      <div class="rw"><span>Média 28 dias<small>${dt.ck28===dt.c28?dt.c28+" dias completos de "+dt.n28:dt.ck28+" com calorias conhecidas (de "+dt.c28+" completos; "+dt.n28+")"}</small></span><span class="num">${dt.kcal28!=null?pnF(dt.kcal28)+" kcal":"—"}</span></div>
       <div class="rw"><span>Meta média 7 dias<small>vigente em cada dia${dt.meta!=null?" · atual "+pnF(dt.meta):""}</small></span><span class="num">${dt.meta7!=null?pnF(dt.meta7)+" kcal":"—"}</span></div>
       <div class="rw"><span>Calorias na meta (28 d)<small>±10% da meta conta inteiro, ±20% conta metade</small></span><span class="num">${dt.naMeta!=null?dt.naMeta+"%":"—"}</span></div>
       <div class="rw"><span>Proteína: dias de treino × outros<small>${dt.treino.n} e ${dt.outros.n} dias completos em 28</small></span><span class="num">${dt.treino.p!=null?pnF(dt.treino.p):"—"} × ${dt.outros.p!=null?pnF(dt.outros.p):"—"} g</span></div></div></div>`;
 }
+// CX-137 (v1.92): dia com estimativa de proteína = calorias desconhecidas: sem barra, com o aviso no tooltip
 function chartIng(id,dt,cp,tRef){
   if(!dt)return false;const ate=pnKey(tRef),ks=[];for(let i=55;i>=0;i--)ks.push(pnAddDays(ate,-i));
   const by={};dt.dias.forEach(d=>by[d.k]=d);const tr=cp.peso.trend||[];
@@ -5110,12 +5127,13 @@ function chartIng(id,dt,cp,tRef){
   mkChart(id,{type:"bar",data:{labels:ks.map(pnFmtDay),datasets:[
     {type:"line",label:"Meta",data:metas,borderColor:COR.txt,borderDash:[4,4],borderWidth:1.2,pointRadius:0,pointHoverRadius:0,stepped:true,order:0,yAxisID:"y"},
     {type:"line",label:"Peso",data:pes,borderColor:COR.s2,borderWidth:2,pointRadius:0,pointHoverRadius:3,tension:.25,spanGaps:true,order:1,yAxisID:"y2"},
-    {label:"Calorias",data:ks.map(k=>by[k]?by[k].kcal:null),backgroundColor:ks.map(k=>by[k]&&by[k].completo?"rgba(79,141,239,.85)":COR.bal),borderRadius:3,borderSkipped:"bottom",order:2,yAxisID:"y"}]},
+    {label:"Calorias",data:ks.map(k=>by[k]&&!by[k].kcalDesc?by[k].kcal:null),backgroundColor:ks.map(k=>by[k]&&by[k].kcalOk?"rgba(79,141,239,.85)":COR.bal),borderRadius:3,borderSkipped:"bottom",order:2,yAxisID:"y"}]},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
       scales:{x:{grid:{display:false},ticks:{color:COR.tick,maxTicksLimit:8,maxRotation:0,font:{family:"'IBM Plex Mono',monospace"}}},
         y:yNum(0,{beginAtZero:true}),y2:yNum(1,{position:"right",beginAtZero:false,grid:{display:false},grace:"10%"})},
       plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{title:it=>it.length?pnFmtDate(ks[it[0].dataIndex]):"",
-        label:it=>it.parsed.y==null?null:" "+it.dataset.label+"  "+(it.dataset.label==="Peso"?pnF(it.parsed.y,1)+" kg":pnF(it.parsed.y)+" kcal"+(it.dataset.label==="Calorias"&&!(by[ks[it.dataIndex]]||{}).completo?" (parcial)":""))}}}}});
+        label:it=>it.parsed.y==null?null:" "+it.dataset.label+"  "+(it.dataset.label==="Peso"?pnF(it.parsed.y,1)+" kg":pnF(it.parsed.y)+" kcal"+(it.dataset.label==="Calorias"&&!(by[ks[it.dataIndex]]||{}).completo?" (parcial)":"")),
+        footer:it=>it.length&&(by[ks[it[0].dataIndex]]||{}).kcalDesc?" Calorias desconhecidas: há estimativa de proteína":""}}}}});
   return true;
 }
 
