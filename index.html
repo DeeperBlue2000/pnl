@@ -348,11 +348,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v1.93</div>
+<div id="verFooter" hidden>Painel · v1.95</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v7.81 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v7.90 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -921,10 +921,16 @@ function protJulga(est,total,meta){
 // Dieta) — o objeto do dia vazio, que sobra quando a refeição importada some, não conta.
 function dietaTemAnot(dl){
   const d=dl&&typeof dl==="object"?dl:{};
-  return !!(d.status||(d.prot&&Object.keys(d.prot).length)||(d.meals&&Object.values(d.meals).some(Boolean))||(d.dieta&&+d.dieta.n>0));
+  return !!(dietStatusEf(d)||(d.prot&&Object.keys(d.prot).length)||(d.meals&&Object.values(d.meals).some(Boolean))||(d.dieta&&+d.dieta.n>0));
 }
-// O dia foi fechado na dieta: avaliado no Control (no plano/parcial/fora) ou marcado como completo no Dieta.
-function dietaDiaFechado(dl){const d=dl&&typeof dl==="object"?dl:{};return !!(d.status||(d.dieta&&+d.dieta.n>0&&d.dieta.completo));}
+// EV4.3 (CX-32, v7.90): avaliação do plano que vale no dia: a feita aqui (status) e, sem ela, a do app Dieta ("Como foi o
+// plano?", copiada em dietaAval pelo dietaLogPatch). Como na proteína, o registro manual daqui vence. null = sem avaliação.
+const DIET_AVAL=["on","partial","off","refeed"];
+function dietStatusEf(dl){const d=dl&&typeof dl==="object"?dl:{};return DIET_AVAL.includes(d.status)?d.status:DIET_AVAL.includes(d.dietaAval)?d.dietaAval:null;}
+// o dia só conta como avaliado pela resposta do Dieta (nada avaliado aqui nem dia completo lá): a sequência diz isso
+function dietaSoAvalDieta(dl){const d=dl&&typeof dl==="object"?dl:{};return !DIET_AVAL.includes(d.status)&&DIET_AVAL.includes(d.dietaAval)&&!(d.dieta&&+d.dieta.n>0&&d.dieta.completo);}
+// O dia foi fechado na dieta: avaliado (aqui ou no Dieta) ou marcado como completo no Dieta.
+function dietaDiaFechado(dl){const d=dl&&typeof dl==="object"?dl:{};return !!(dietStatusEf(d)||(d.dieta&&+d.dieta.n>0&&d.dieta.completo));}
 // CX-17 (v7.20): cronograma de suplementos vigente no dia k. versions = suppVersions [{date, base?, schedule}]: vale a
 // última com date <= k (a base vale desde sempre); dia antes de qualquer versão, a mais antiga; sem versões, o atual.
 function suppScheduleAt(versions,current,k){
@@ -1364,6 +1370,11 @@ function dietaLogPatch(log,entries,desde,pulseG,dias){
   }
   // I3 (v6.70): total do dia (só leitura) em log[dia].dieta = {kcal, p, c, l, n, completo}; some quando o Dieta não tem mais o dia
   for(const k of Object.keys(out)){const d=out[k];if(d&&d.dieta&&!(desde&&k<desde)&&!tot[k]){delete d.dieta;ch.kcal.push(k);}}
+  // EV4.3 (v7.90): "Como foi o plano?" do Dieta (dias[dia].aval) em log[dia].dietaAval, mesmo sem refeição; sai quando some lá
+  for(const k of Object.keys(ds)){const c=ds[k],av=c&&!c.off&&DIET_AVAL.includes(c.aval)?c.aval:null;if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||(desde&&k<desde))continue;
+    const d=out[k];if(av){if(d&&d.dietaAval===av)continue;(out[k]=d||{}).dietaAval=av;ch.kcal.push(k);}}
+  for(const k of Object.keys(out)){const d=out[k];if(!d||d.dietaAval==null||(desde&&k<desde))continue;const c=ds[k];
+    if(!(c&&!c.off&&DIET_AVAL.includes(c.aval))){delete d.dietaAval;ch.kcal.push(k);}}
   for(const k of Object.keys(tot).sort()){const t=tot[k],c=ds[k],v={kcal:t.desc?null:Math.round(t.kcal),p:r1(t.p),c:t.desc?null:r1(t.c),l:t.desc?null:r1(t.l),n:t.n,completo:!!(c&&!c.off&&c.completo)};
     if(t.desc)v.kcalDesc=true;   // EV4.2: calorias (e carboidrato e gordura) desconhecidas
     const d=out[k]||(out[k]={});if(JSON.stringify(d.dieta)===JSON.stringify(v))continue;d.dieta=v;ch.kcal.push(k);}
@@ -1777,7 +1788,7 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,aguaDiasComRegistro,aguaDoDia,aguaMetaEm,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietaAguaCopia,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pulsoDoDieta,pulsoEm,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,DIET_AVAL,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,ageAt,aguaDiasComRegistro,aguaDoDia,aguaMetaEm,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,daysSince,dietStatusEf,dietaAguaCopia,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaSoAvalDieta,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,protDiaEstado,protJulga,proteinDay,proteinTarget,protoSummary,psaTrend,pulsoDoDieta,pulsoEm,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
@@ -4163,13 +4174,20 @@ function pnAdesaoCtx(ctl,nowMs,dta){
 const pnIsRest=x=>{const s=(x||"").toLowerCase();return s.slice(0,4)==="desc"||CTL.isPlantao(x);};
 // categoria planejada do dia pela âncora + padrão (como rawPlan do Control; a letra não importa para "no plano")
 function pnPlanoDia(cx,k){if(!cx.anchor)return null;const n=Math.round((pnNoon(k)-pnNoon(cx.anchor))/PN_DAY),p=cx.pat;return p[((n%p.length)+p.length)%p.length];}
+// EV4.3 / CX-141 (v1.95): avaliação da dieta no dia: a do Control (status) e, sem ela, a resposta ATUAL do Dieta
+// (dias[k].aval no documento do Dieta, inclusive quando foi limpa); sem o documento do Dieta, a cópia do Control (dietaAval)
+function pnAvalDia(cx,dl,k){
+  const d=dl||{};if(CTL.DIET_AVAL.includes(d.status))return d.status;
+  if(cx.dta){const c=((cx.dta.dias)||{})[k];return c&&!c.off&&CTL.DIET_AVAL.includes(c.aval)?c.aval:null;}
+  return CTL.dietStatusEf(d);
+}
 function pnDia(cx,k){
   const C=cx.C,d=(C.daily||{})[k]||{},dl=((C.diet||{}).log||{})[k],te=cx.log[k];
   const o={};
   o.doses=cx.doseDias.has(k)?1:null;                                                   // só presença (a frequência vem de pnDoses)
   const ids=cx.idsAt?cx.idsAt(k):cx.ids;
   o.supl=d.supps&&Object.keys(d.supps).length&&ids.size?Math.min(1,Object.keys(d.supps).filter(x=>d.supps[x]&&ids.has(x)).length/ids.size):null;
-  o.dieta=dl&&dl.status?(dl.status==="on"||dl.status==="refeed"?1:dl.status==="partial"?0.5:0):null;
+  {const st=pnAvalDia(cx,dl,k);o.dieta=st?(st==="on"||st==="refeed"?1:st==="partial"?0.5:0):null;}   // EV4.3: a avaliação do Control ou, sem ela, a do Dieta
   o.kcal=cx.dd&&cx.dd[k]?pnKcalNota(cx.dd[k].kcal,pnKcalMeta(cx.dta,k)):null;
   // CX-16 (v1.40): só dia fechado no Dieta tem nota de proteína, contra a meta que valia nele (CX-24)
   const g=CTL.protDiaEstado(dl)==="fechado"?CTL.proteinDay(dl.prot||{},cx.pulse).total:null,mp=g==null?null:CTL.dietaProtEm(cx.protCopia,k,cx.hoje);
@@ -4648,7 +4666,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="1.93";
+const APP_VERSION="1.95";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
