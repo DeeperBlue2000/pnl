@@ -352,11 +352,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v2.42</div>
+<div id="verFooter" hidden>Painel · v2.84</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v8.52 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v8.61 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1757,6 +1757,37 @@ function temasDe(temas,esp){
   return {novos:L.filter(t=>!t.fechado&&!t.levado).sort(ord),levados:L.filter(t=>!t.fechado&&t.levado).sort(ord),
     fechados:L.filter(t=>t.fechado).sort((a,b)=>String(b.fechado).localeCompare(String(a.fechado)))};
 }
+// EV9.5 (v8.60, Q47): ciclo de consulta. Perguntas escolhidas = temas abertos da especialidade marcados "levar"; sem nenhum
+// marcado, valem todos os abertos (como antes). Orientações confirmadas pelo médico ficam no registro pós-consulta
+// (consults[].orient = [{id, texto, quem, prazo, feito}]), separadas dos temas e das sugestões geradas pelo app ou pela pauta.
+const ORIENT_QUEM={eu:"Eu",medico:"Médico",lab:"Laboratório",outro:"Outro"};
+function temasParaLevar(temas,esp){
+  const T=temasDe(temas,esp),abertos=T.novos.concat(T.levados),marc=abertos.filter(t=>t.levar===true);
+  return {escolhidos:marc.length?marc:abertos,outros:marc.length?abertos.filter(t=>t.levar!==true):[],nenhumaEscolha:!marc.length,abertos:abertos.length};
+}
+function orientNorm(o){
+  if(!o||typeof o!=="object")return null;const texto=String(o.texto||"").trim();if(!texto)return null;
+  // CX-198 (v8.61): data que existe no calendário (2026-02-30 e mês 13 viram null) e só as quatro chaves próprias de ORIENT_QUEM
+  const dk=v=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return null;const [y,m,d]=v.split("-").map(Number),t=new Date(Date.UTC(y,m-1,d));
+    return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d?v:null;};
+  return {id:String(o.id||""),texto,quem:Object.prototype.hasOwnProperty.call(ORIENT_QUEM,o.quem)?o.quem:"outro",prazo:dk(o.prazo),feito:dk(o.feito)};
+}
+// pendentes (sem "feito") de todas as consultas ou de uma especialidade; atrasada = prazo antes de hoje; ordem: prazo, depois data
+function orientPendentes(consults,esp,hoje){
+  const out=[];
+  (Array.isArray(consults)?consults:[]).forEach(c=>{if(!c||(esp&&c.doc!==esp))return;
+    (Array.isArray(c.orient)?c.orient:[]).map(orientNorm).filter(Boolean).forEach(o=>{if(o.feito)return;
+      out.push({...o,consultaId:c.id,consultaData:c.date,doc:c.doc,atrasada:!!(o.prazo&&hoje&&o.prazo<hoje)});});});
+  return out.sort((a,b)=>(a.prazo||"9999").localeCompare(b.prazo||"9999")||String(a.consultaData).localeCompare(String(b.consultaData)));
+}
+// última consulta registrada da especialidade antes do dia `ate` (exclusive; sem `ate`, a última de todas), com as orientações
+// dela divididas em feitas e pendentes
+function consultaAnterior(consults,esp,ate){
+  const L=(Array.isArray(consults)?consults:[]).filter(c=>c&&c.doc===esp&&typeof c.date==="string"&&(!ate||c.date<ate)).sort((a,b)=>a.date.localeCompare(b.date));
+  const c=L[L.length-1];if(!c)return null;
+  const os=(Array.isArray(c.orient)?c.orient:[]).map(orientNorm).filter(Boolean);
+  return {id:c.id,date:c.date,next:c.next||null,orders:c.orders||[],feitas:os.filter(o=>o.feito),pendentes:os.filter(o=>!o.feito)};
+}
 // Já existe tema aberto com a mesma origem (evita guardar o mesmo sinal duas vezes)?
 const temaAberto=(temas,origem)=>(Array.isArray(temas)?temas:[]).some(t=>t&&!t.fechado&&t.origem===origem);
 
@@ -1948,7 +1979,7 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,DESTAQUE_DISP_DIAS,DESTAQUE_MAX,DESTAQUE_RITMO,DESTAQUE_TIPOS,DIET_AVAL,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,adesaoJanela,adhSemanas,ageAt,aguaDiasComRegistro,aguaDoDia,aguaMetaEm,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,cycleStrip,dNum,daysSince,destaqueHabitos,destaquePeso,destaqueProt,destaqueSono,destaqueTreino,destaquesEscolhe,dietStatusEf,dietaAguaCopia,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaSoAvalDieta,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fichaDoDia,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,primeiroRegistro,protDiaEstado,protJulga,protUltimoComMeta,proteinDay,proteinTarget,protoSummary,psaTrend,pulsoDoDieta,pulsoEm,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,toCanon,tolPending,tolSummary,trackerLogPatch,trainLetras,treinosNoPlano,trkConcAplica,trkConflita,trkDetalhar,trkIds,trkMantido,trkSessoesDia,trkSig,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,DESTAQUE_DISP_DIAS,DESTAQUE_MAX,DESTAQUE_RITMO,DESTAQUE_TIPOS,DIET_AVAL,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,ORIENT_QUEM,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,adesaoJanela,adhSemanas,ageAt,aguaDiasComRegistro,aguaDoDia,aguaMetaEm,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,consultaAnterior,cycleStrip,dNum,daysSince,destaqueHabitos,destaquePeso,destaqueProt,destaqueSono,destaqueTreino,destaquesEscolhe,dietStatusEf,dietaAguaCopia,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaSoAvalDieta,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fichaDoDia,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,orientNorm,orientPendentes,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,primeiroRegistro,protDiaEstado,protJulga,protUltimoComMeta,proteinDay,proteinTarget,protoSummary,psaTrend,pulsoDoDieta,pulsoEm,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,temasParaLevar,toCanon,tolPending,tolSummary,trackerLogPatch,trainLetras,treinosNoPlano,trkConcAplica,trkConflita,trkDetalhar,trkIds,trkMantido,trkSessoesDia,trkSig,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
@@ -4397,6 +4428,154 @@ function pnSonoDesempenho(ctl,trk,nowMs){
     dif={d:a.m-b.m,ci:[a.m-b.m-h,a.m-b.m+h],nCurto:a.n,nBom:b.n,mCurto:a.m,mBom:b.m};}
   return {pares,dif};
 }
+// EV9.1 (v2.50, A1 e A2 do roadmap de evolução, Q37): sono × FC de repouso e VFC, como ASSOCIAÇÃO (não causa).
+// Sono: noturno (sleepH) e total em 24 h (noturno + cochilo, sleepNap em min). Desfechos, cada um com o próprio n:
+// VFC no sono (sleepHrv), FC mínima no sono (sleepHrMin), FC de repouso em casa (média das leituras da manhã do dia em que se
+// acorda: pressão em casa, fora as pontuais e as de consultório; período "m" ou antes das 12 h) e, à parte, a FC média
+// noturna (sleepHr). Pares = noites com o sono e o desfecho, nos últimos `dias` (padrão 180). Medida: ρ de Spearman (postos
+// médios nos empates) com IC 95% pela transformação de Fisher (aproximação); com ≥ 5 noites em cada grupo, a diferença
+// noites curtas (< 6 h) × 7 h ou mais (Welch, IC 95%). Menos de `min` pares (padrão 14, decisão do Marcel em 16/12/2026):
+// {ok:false, n} — a tela diz "dados insuficientes".
+const PN_SONO_CARDIO={min:14,dias:180,grupoMin:5};
+const PN_SONO_DESF=[["vfc","VFC no sono","ms"],["fcMin","FC mínima no sono","bpm"],["fcRep","FC de repouso em casa (manhã)","bpm"],["fcMed","FC média noturna","bpm"]];
+function pnPostos(v){const o=v.map((x,i)=>[x,i]).sort((a,b)=>a[0]-b[0]),r=new Array(v.length);
+  for(let i=0;i<o.length;){let j=i;while(j+1<o.length&&o[j+1][0]===o[i][0])j++;const m=(i+j)/2+1;for(let q=i;q<=j;q++)r[o[q][1]]=m;i=j+1;}return r;}
+function pnSpearman(xs,ys){
+  const n=xs.length;if(n<3)return null;
+  const rx=pnPostos(xs),ry=pnPostos(ys),mx=rx.reduce((a,b)=>a+b,0)/n,my=ry.reduce((a,b)=>a+b,0)/n;
+  let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){const a=rx[i]-mx,b=ry[i]-my;sxy+=a*b;sxx+=a*a;syy+=b*b;}
+  if(!sxx||!syy)return null;
+  const r=Math.max(-1,Math.min(1,sxy/Math.sqrt(sxx*syy)));
+  const ci=n>3?(()=>{const z=Math.atanh(Math.max(-0.999999,Math.min(0.999999,r))),h=1.96/Math.sqrt(n-3);return [Math.tanh(z-h),Math.tanh(z+h)];})():null;
+  return {r,ci};
+}
+function pnFcRepouso(pressures){
+  const o={};
+  (Array.isArray(pressures)?pressures:[]).forEach(p=>{
+    if(!p||p.spot||p.ctx==="cons"||p.hr==null||!isFinite(+p.hr)||typeof p.date!=="string")return;
+    const k=p.date.slice(0,10),h=+p.date.slice(11,13);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;
+    if(!(p.period==="m"||(p.period==null&&isFinite(h)&&h<12)))return;
+    (o[k]=o[k]||[]).push(+p.hr);
+  });
+  const r={};Object.keys(o).forEach(k=>{r[k]=o[k].reduce((a,b)=>a+b,0)/o[k].length;});return r;
+}
+function pnSonoCardio(ctl,nowMs,opt){
+  const cfg={...PN_SONO_CARDIO,...(opt||{})},daily=(ctl&&ctl.daily)||{},hoje=pnKey(nowMs),de=pnAddDays(hoje,-(cfg.dias-1));
+  const fcRep=pnFcRepouso(ctl&&ctl.pressures),num=v=>v!=null&&v!==""&&isFinite(+v)?+v:null;
+  const noites=Object.keys(daily).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k>=de&&k<=hoje&&daily[k]&&num(daily[k].sleepH)!=null).sort().map(k=>{
+    const d=daily[k],sh=num(d.sleepH),nap=num(d.sleepNap);
+    return {k,noturno:sh,total24:sh+(nap!=null&&nap>0?nap/60:0),vfc:num(d.sleepHrv),fcMin:num(d.sleepHrMin),fcMed:num(d.sleepHr),fcRep:fcRep[k]!=null?fcRep[k]:null};
+  });
+  const grupo=(pares)=>{
+    const cu=pares.filter(p=>p.x<PN_SONO.curto),bo=pares.filter(p=>p.x>=PN_SONO.meta);
+    if(cu.length<cfg.grupoMin||bo.length<cfg.grupoMin)return {nCurto:cu.length,nBom:bo.length,dif:null};
+    const st=a=>{const n=a.length,m=a.reduce((s,p)=>s+p.y,0)/n,v=a.reduce((s,p)=>s+(p.y-m)**2,0)/(n-1);return {n,m,v};};
+    const a=st(cu),b=st(bo),se=Math.sqrt(a.v/a.n+b.v/b.n);
+    const df=se?Math.floor((a.v/a.n+b.v/b.n)**2/((a.v/a.n)**2/(a.n-1)+(b.v/b.n)**2/(b.n-1))):1,h=pnT95(df)*se;
+    return {nCurto:a.n,nBom:b.n,dif:{d:a.m-b.m,ci:[a.m-b.m-h,a.m-b.m+h],mCurto:a.m,mBom:b.m}};
+  };
+  const linhas=PN_SONO_DESF.map(([id,nome,un])=>{
+    const porSono={};
+    ["noturno","total24"].forEach(sx=>{
+      const pares=noites.filter(x=>x[id]!=null).map(x=>({k:x.k,x:x[sx],y:x[id]}));
+      const n=pares.length,periodo=n?{de:pares[0].k,ate:pares[n-1].k}:null;
+      if(n<cfg.min){porSono[sx]={ok:false,n,min:cfg.min,periodo};return;}
+      const sp=pnSpearman(pares.map(p=>p.x),pares.map(p=>p.y));
+      porSono[sx]=sp?{ok:true,n,periodo,r:sp.r,ci:sp.ci,...grupo(pares)}:{ok:false,n,min:cfg.min,periodo,semVariacao:true};
+    });
+    return {id,nome,un,aParte:id==="fcMed",...porSono};
+  });
+  return {de,ate:hoje,noites:noites.length,comCochilo:noites.filter(x=>x.total24>x.noturno).length,linhas,cfg};
+}
+// EV9.3 (v2.70, A3, C1, C2 e C7 do roadmap de evolução, Q37): plantão e treino, como ASSOCIAÇÃO (não causa).
+// Antes de comparar, conta o que é comparável e diz quando as condições não se separam (decisão da Q37 e conferência do Codex).
+// Desempenho da sessão = o do pnSonoDesempenho: média, nos exercícios com e1RM, de (e1RM ÷ mediana do mesmo exercício nos
+// 60 dias antes) − 1, em % — cada exercício comparado com ele mesmo.
+// Pós-plantão da sessão = TRK.posPlantao (marca do Histórico, "Pós-plantão" do pré-treino ou papel da ficha no Tracker).
+// Pós-plantão do dia (A3) = dia seguinte a um dia de plantão no ciclo do Control.
+// C2 · por exercício, TRK.plantaoCompara (≥ 2 sessões em cada condição); fichas das sessões pós-plantão e das outras;
+//      inseparável quando nenhum exercício foi feito nas duas condições.
+// C1 · sono da véspera × desempenho (pnSonoDesempenho) + quantas noites curtas foram pós-plantão (os dois andam juntos).
+// C7 · recuperação percebida no pré-treino (pre.recup) × desempenho da sessão: ρ com IC, mínimo de 14 sessões.
+// A3 · pós-plantão × outros dias (fora o próprio dia do plantão): FC de repouso e pressão da manhã em casa, FC mínima no
+//      sono; diferença das médias (Welch, IC 95%) com ≥ 5 dias em cada grupo.
+const PN_PLT={dias:180,min:14,grupoMin:5};
+function pnDesempSessoes(trk,nowMs){
+  const fins=pnFins(trk,nowMs).slice().sort((a,b)=>a.inicio-b.inicio),hist={},out=[];
+  fins.forEach(s=>{const rel=[];
+    (s.itens||[]).forEach(it=>{const e=pnE1rmSessao(s,it.ex,nowMs);if(e==null)return;
+      const h=(hist[it.ex]||[]).filter(p=>p.t>=s.inicio-60*PN_DAY);
+      if(h.length>=2){const v=h.map(p=>p.v).sort((a,b)=>a-b),md=v.length%2?v[v.length>>1]:(v[v.length/2-1]+v[v.length/2])/2;rel.push(e/md-1);}
+      (hist[it.ex]=hist[it.ex]||[]).push({t:s.inicio,v:e});});
+    if(rel.length)out.push({s,k:s.data,des:rel.reduce((a,b)=>a+b,0)/rel.length*100,nEx:rel.length});});
+  return out;
+}
+function pnWelch(a,b){
+  if(a.length<2||b.length<2)return null;
+  const st=v=>{const n=v.length,m=v.reduce((x,y)=>x+y,0)/n,va=v.reduce((x,y)=>x+(y-m)**2,0)/(n-1);return {n,m,va};};
+  const A=st(a),B=st(b),se=Math.sqrt(A.va/A.n+B.va/B.n);
+  if(!se)return {semVariacao:true,nA:A.n,nB:B.n,mA:A.m,mB:B.m};   // as duas condições sem variação: não há intervalo a dar
+  const df=se?Math.floor((A.va/A.n+B.va/B.n)**2/((A.va/A.n)**2/(A.n-1)+(B.va/B.n)**2/(B.n-1))):1,h=pnT95(df)*se;
+  return {d:A.m-B.m,ci:[A.m-B.m-h,A.m-B.m+h],nA:A.n,nB:B.n,mA:A.m,mB:B.m};
+}
+function pnPaManha(pressures){
+  const o={};
+  (Array.isArray(pressures)?pressures:[]).forEach(p=>{
+    if(!p||p.spot||p.ctx==="cons"||typeof p.date!=="string"||!isFinite(+p.sys)||!isFinite(+p.dia))return;
+    const k=p.date.slice(0,10),h=+p.date.slice(11,13);if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;
+    if(!(p.period==="m"||(p.period==null&&isFinite(h)&&h<12)))return;
+    (o[k]=o[k]||[]).push([+p.sys,+p.dia]);});
+  const r={};Object.keys(o).forEach(k=>{const v=o[k];r[k]={sys:v.reduce((a,x)=>a+x[0],0)/v.length,dia:v.reduce((a,x)=>a+x[1],0)/v.length};});return r;
+}
+function pnPlantaoTreino(ctl,trk,nowMs,opt){
+  const cfg={...PN_PLT,...(opt||{})},C=ctl||{},T=trk||{},hoje=pnKey(nowMs),de=pnAddDays(hoje,-(cfg.dias-1)),deT=pnNoon(de)-PN_DAY/2;
+  const pf=(T.settings&&T.settings.papelFicha)||{},papel=l=>TRK.PAPEIS[pf[l]]?pf[l]:(TRK.PAPEL_PADRAO[l]||"forte");
+  const ehPos=s=>TRK.posPlantao(s,papel),out={cfg,de,ate:hoje};
+  const fins=pnFins(T,nowMs).filter(s=>s.inicio>=deT);
+  // feito = exercício com pelo menos uma série registrada até a referência (CX-187: o item só previsto na ficha não conta)
+  const feito=it=>!!(it&&Array.isArray(it.series)&&it.series.some(x=>x&&x.ts!=null&&x.ts<=nowMs));
+  // C2
+  {// CX-186 (v2.71): a MESMA seleção (fins, desde a meia-noite de `de`) vai à TRK.plantaoCompara, com um prazo dela que não
+   // corta nada a mais; itens sem plan saem (a do Tracker lê it.plan sem conferir)
+   // CX-188 (v2.72): só as séries registradas até a referência (a do Tracker conta qualquer ts preenchido)
+   const segS=fins.map(x=>({...x,itens:(x.itens||[]).filter(it=>it&&it.plan&&Array.isArray(it.series)).map(it=>({...it,series:it.series.filter(y=>y&&(y.ts==null||y.ts<=nowMs))}))}));
+   const pc=TRK.plantaoCompara(segS,nowMs,papel,cfg.dias+2),pos=fins.filter(ehPos),outras=fins.filter(s=>!ehPos(s));
+    const fichas=a=>{const o={};a.forEach(s=>{o[s.ficha]=(o[s.ficha]||0)+1;});return o;};
+    const exPos=new Set(),exOut={};pos.forEach(s=>(s.itens||[]).forEach(it=>{if(feito(it))exPos.add(it.ex);}));
+    outras.forEach(s=>(s.itens||[]).forEach(it=>{if(feito(it))exOut[it.ex]=(exOut[it.ex]||0)+1;}));
+    const fp=fichas(pos),fo=fichas(outras),ks=Object.keys(fp),mesma=ks.length===1?ks[0]:null;
+    out.c2={nPos:pos.length,nOut:outras.length,fichasPos:fp,fichasOut:fo,mesmaFicha:mesma,mesmaFichaSoPos:mesma!=null&&!fo[mesma],
+      comparaveis:pc.ex,dif:pc.dif,exPos:exPos.size,soPos:[...exPos].filter(e=>!exOut[e]).length,
+      inseparavel:pos.length>0&&!pc.ex.length,semPos:!pos.length};}
+  const des=pnDesempSessoes(T,nowMs).filter(x=>x.s.inicio>=deT);
+  // C1
+  // CX-184/185 (v2.71): pares próprios, um por SESSÃO da janela (a mediana de cada exercício usa o histórico de antes, em
+  // pnDesempSessoes), cada um com a marca de pós-plantão dela; a diferença e o IC saem desses mesmos pares, com a regra
+  // do pnSonoDesempenho (≥ 20 pares e ≥ 5 em cada grupo)
+  {const daily=C.daily||{},pr=des.filter(x=>daily[x.k]&&daily[x.k].sleepH!=null&&isFinite(+daily[x.k].sleepH)).map(x=>({k:x.k,sono:+daily[x.k].sleepH,des:x.des,pos:ehPos(x.s)}));
+    const curto=pr.filter(p=>p.sono<PN_SONO.curto),bom=pr.filter(p=>p.sono>=PN_SONO.meta);
+    let dif=null;
+    if(pr.length>=20&&curto.length>=5&&bom.length>=5){const w=pnWelch(curto.map(p=>p.des),bom.map(p=>p.des));if(w&&!w.semVariacao)dif={d:w.d,ci:w.ci,nCurto:w.nA,nBom:w.nB,mCurto:w.mA,mBom:w.mB};}
+    out.c1={n:pr.length,dif,nCurto:curto.length,curtoPos:curto.filter(p=>p.pos).length,nPos:pr.filter(p=>p.pos).length};}
+  // C7
+  {const pares=des.filter(x=>x.s.pre&&x.s.pre.recup!=null&&isFinite(+x.s.pre.recup)).map(x=>({k:x.k,x:+x.s.pre.recup,y:x.des,pos:ehPos(x.s)}));
+    const n=pares.length,b={n,min:cfg.min,nPos:pares.filter(p=>p.pos).length,periodo:n?{de:pares[0].k,ate:pares[n-1].k}:null,ok:false};
+    if(n>=cfg.min){const sp=pnSpearman(pares.map(p=>p.x),pares.map(p=>p.y));if(sp)Object.assign(b,{ok:true,r:sp.r,ci:sp.ci});else b.semVariacao=true;}
+    out.c7=b;}
+  // A3
+  {const Tr=C.training||{},cx={anchor:Tr.anchor||null,pat:Tr.pattern&&Tr.pattern.length?Tr.pattern:CTL.TRAIN_PATTERN_DEF};
+    const fcRep=pnFcRepouso(C.pressures),pa=pnPaManha(C.pressures),daily=C.daily||{},g={pos:{},out:{}};let nPlant=0;
+    const met=["fcRep","sys","dia","fcMin"];met.forEach(m=>{g.pos[m]=[];g.out[m]=[];});
+    if(cx.anchor)for(let k=de;k<=hoje;k=pnAddDays(k,1)){
+      const pl=pnPlanoDia(cx,k),ant=pnPlanoDia(cx,pnAddDays(k,-1));if(CTL.isPlantao(pl)){nPlant++;continue;}
+      const lado=CTL.isPlantao(ant)?"pos":"out",d=daily[k]||{},v={fcRep:fcRep[k],sys:pa[k]&&pa[k].sys,dia:pa[k]&&pa[k].dia,fcMin:d.sleepHrMin!=null&&isFinite(+d.sleepHrMin)?+d.sleepHrMin:null};
+      met.forEach(m=>{if(v[m]!=null)g[lado][m].push(v[m]);});}
+    const nomes={fcRep:["FC de repouso em casa (manhã)","bpm"],sys:["Pressão sistólica em casa (manhã)","mmHg"],dia:["Pressão diastólica em casa (manhã)","mmHg"],fcMin:["FC mínima no sono","bpm"]};
+    out.a3={semEscala:!cx.anchor,linhas:met.map(m=>{const a=g.pos[m],b=g.out[m],ok=a.length>=cfg.grupoMin&&b.length>=cfg.grupoMin;
+      return {id:m,nome:nomes[m][0],un:nomes[m][1],nPos:a.length,nOut:b.length,ok,w:ok?pnWelch(a,b):null};})};}
+  return out;
+}
 // Placar de sono: duração 40 · regularidade 20 · HRV 20 · FC 20
 function pnPlacarSono(sn){
   const partes=[],lin=(x,a,b)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
@@ -4839,6 +5018,60 @@ function pnRelPersonal(ctl,trk,F,nowMs,dias){
   return {titulo:"Relatório para o personal",periodo:pnFmtDate(dk)+" a "+pnFmtDate(pnKey(nowMs)),secoes:S,
     nota:"Gerado pelo Painel a partir do registro pessoal. Sem dados do protocolo (doses e exames ficam fora deste relatório)."};
 }
+// EV9.4 (v2.80, Q24, Q30, Q45): destinos e relatório emitido.
+// Filtro por destino ANTES de montar: o relatório do personal e o da nutricionista recebem só a projeção do documento do
+// Control (pnDadosDestino, CX-191), então nenhuma seção, nem futura, consegue mostrar o que não chegou. O do médico recebe tudo.
+const PN_DESTINOS={med:{nome:"Médico",titulo:"Relatório para o médico"},per:{nome:"Personal",titulo:"Relatório para o personal"},nut:{nome:"Nutricionista",titulo:"Relatório para a nutricionista"}};
+// CX-191 (v2.81): para o personal e a nutricionista, uma PROJEÇÃO só com o que os relatórios deles usam — campos de cima
+// (peso e bioimpedância, diário, treino, dieta, medidas), em settings só metas, refeições, proteína e água, e no diário sem os
+// sintomas cardíacos. Fica de fora tudo o mais (protocolo, fase, consultas e perguntas, pressão e MRPA, exames, doações,
+// mudanças). O médico recebe o documento inteiro. O original não muda (cópia profunda do que entra).
+const PN_PROJ_TOPO=["_syncTs","biometrics","daily","training","diet","avaliacoes"];
+const PN_PROJ_SETTINGS=["goals","dietaProt","dietaAgua","waterTarget","protein","mealPlan","mealPlanPlantao","meals","mealSrc"];
+const PN_PROJ_DIA_FORA=["cardio"];
+function pnDadosDestino(ctl,dest){
+  if(!ctl)return ctl;
+  if(dest==="med")return {...ctl};
+  const cp=x=>x==null?x:JSON.parse(JSON.stringify(x)),o={};
+  PN_PROJ_TOPO.forEach(k=>{if(k in ctl)o[k]=cp(ctl[k]);});
+  const S=ctl.settings||{};o.settings={};PN_PROJ_SETTINGS.forEach(k=>{if(k in S)o.settings[k]=cp(S[k]);});
+  if(o.daily&&typeof o.daily==="object")Object.keys(o.daily).forEach(k=>{const d=o.daily[k];if(d&&typeof d==="object")PN_PROJ_DIA_FORA.forEach(f=>{delete d[f];});});
+  return o;
+}
+// modelo da nutricionista: composição, medidas, alimentação (dias fechados no Dieta), consumo por tipo de dia e sono
+function pnRelNutri(ctl,dta,nowMs,dias){
+  const C=ctl||{},dk=pnKey(nowMs-dias*PN_DAY),S=[],cp=pnComp(C,nowMs),sn=pnSono(C,nowMs),dt=pnDieta(dta,C,nowMs),al=pnAlimentacao(C,dta,nowMs),md=pnMedidas(C,nowMs);
+  const p=cp.peso,cs=[];
+  if(p.cur!=null)cs.push("Peso de tendência "+pnF(p.cur,1)+" kg; ritmo 28 d "+(p.ratePct!=null?pnF(p.ratePct,2,true)+" %/sem":"—"));
+  if(cp.qual&&!cp.qual.so1)cs.push("Bioimpedância "+pnFmtDate(cp.qual.ate.k)+": "+pnF(cp.qual.ate.bf,1)+"% GC; desde "+pnFmtDate(cp.qual.de.k)+": gordura "+pnF(cp.qual.dFat,1,true)+" kg, massa magra "+pnF(cp.qual.dLean,1,true)+" kg");
+  (md.linhas||[]).filter(l=>l.c==="cintura"||l.c==="abdomen"||l.c==="quadril").forEach(l=>cs.push(l.nome+": "+pnF(l.ult.v,1)+" cm em "+pnFmtDate(l.ult.data)+(l.dif!=null?" ("+pnF(l.dif,1,true)+" cm desde "+pnFmtDate(l.prim.data)+")":"")));
+  if(cs.length)S.push({titulo:"Composição e medidas",itens:cs});
+  if(dt){const a=[];
+    a.push("Dias com refeições no Dieta (28 d): "+dt.n28+"; fechados: "+dt.c28+"; com calorias conhecidas: "+dt.ck28);
+    // CX-192 (v2.81): proporção real de dias dentro de ±10% da meta (nota integral), entre os fechados com calorias e meta
+    const hoje=pnKey(nowMs),de28=pnAddDays(hoje,-28),elig=dt.dias.filter(d=>d.k>de28&&d.k<=hoje&&d.completo&&d.kcalOk).map(d=>pnKcalNota(d.kcal,pnKcalMeta(dta,d.k))).filter(v=>v!=null);
+    if(dt.kcalM28!=null)a.push("Calorias (dias fechados, 28 d): média "+pnF(dt.kcalM28)+" kcal contra meta média de "+pnF(dt.meta28)+" kcal"+(elig.length?"; dentro de ±10% da meta em "+elig.filter(v=>v===1).length+" de "+elig.length+" dias":""));
+    if(dt.p28!=null)a.push("Proteína (dias fechados, 28 d): média "+pnF(dt.p28)+" g"+(dt.metaProt?" (meta "+pnF(dt.metaProt)+" g)":""));
+    S.push({titulo:"Alimentação",itens:a});}
+  if(al.b7&&al.b7.linhas.length)S.push({titulo:"Consumo por tipo de dia (dias fechados, 84 d)",tabela:{cab:["Tipo","Dias","Proteína","Calorias"],
+    linhas:al.b7.linhas.map(l=>[l.nome,String(l.n),pnF(l.p)+" g",l.kcal!=null?pnF(l.kcal)+" kcal ("+l.nKcal+" d)":"—"])}});
+  if(al.b1&&al.b1.ok)S.push({titulo:"Calorias × peso (associação)",itens:["ρ "+pnF(al.b1.r,2,true)+(al.b1.ci?" (IC 95% "+pnF(al.b1.ci[0],2,true)+" a "+pnF(al.b1.ci[1],2,true)+")":"")+" em "+al.b1.n+" semanas ("+pnFmtDate(al.b1.periodo.de)+" a "+pnFmtDate(al.b1.periodo.ate)+")"+(al.b1.lados?"; semanas abaixo da mediana de "+pnF(al.b1.mediana)+" kcal: "+pnF(al.b1.lados.abaixo.dPeso,2,true)+" kg/sem, acima: "+pnF(al.b1.lados.acima.dPeso,2,true)+" kg/sem":"")]});
+  if(sn.media7!=null)S.push({titulo:"Sono",itens:["Sono médio (7 d): "+pnF(sn.media7,1)+" h"]});
+  return {titulo:PN_DESTINOS.nut.titulo,periodo:pnFmtDate(dk)+" a "+pnFmtDate(pnKey(nowMs)),secoes:S,
+    nota:"Gerado pelo Painel a partir do registro pessoal (Control e Dieta). Sem dados do protocolo (doses e exames ficam fora deste relatório). Correlação é associação, não causa."};
+}
+// emitir = guardar o relatório exatamente como está (texto e seções), com período, destino, fontes (o _syncTs de cada app
+// lido) e a data de emissão; corrigir um dado depois não muda o emitido. id único por emissão.
+function pnEmitir(doc,rel,info,nowMs){
+  const o=pnDocNorm(doc),i=info||{},id=i.id||("r"+nowMs.toString(36));
+  const copia=JSON.parse(JSON.stringify(rel));
+  o.emitidos[id]={id,tipo:i.tipo||"med",dias:i.dias||null,titulo:copia.titulo,periodo:copia.periodo,rel:copia,texto:pnRelTexto(copia),
+    ia:i.ia||null,fontes:{...(i.fontes||{})},emitidoEm:nowMs,em:nowMs};
+  o._syncTs=nowMs;return o;
+}
+const pnEmitidos=doc=>Object.values(pnDocNorm(doc).emitidos).filter(e=>e&&!e.off&&e.rel).sort((a,b)=>b.emitidoEm-a.emitidoEm);
+function pnEmitidoApagar(doc,id,nowMs){const o=pnDocNorm(doc),e=o.emitidos[id];if(e)o.emitidos[id]={id,off:true,em:nowMs};o._syncTs=nowMs;return o;}
+function pnEmitidoVolta(doc,antigo,nowMs){const o=pnDocNorm(doc);if(antigo&&antigo.id)o.emitidos[antigo.id]={...antigo,em:nowMs};o._syncTs=nowMs;return o;}
 // EV0.2 (CX-36, v1.44): o resumo de IA fica preso ao relatório exato que o gerou (destinatário, período e conteúdo, tudo no
 // texto). Trocar o período, corrigir um dado ou mudar o destinatário muda a chave e o resumo antigo some da tela, da cópia e da
 // impressão; uma resposta que chega depois da troca fica guardada para o relatório dela.
@@ -4860,11 +5093,11 @@ function pnRelTexto(rel){
 const PN_DISP_DIAS=30;
 // estoque (F6) = {itens:{id:{id, droga, kind, forma, mgUn, compras:[{id, data, qtd, preco}], em, off?}}, prazo:{v, em}}
 // cenários (F7) = {id:{id, nome, ritmo, meta, frac, largura, em, off?}}
-const pnDocNovo=()=>({schemaVersion:1,_syncTs:0,dispensados:{},estoque:{itens:{},prazo:{v:14,em:0}},cenarios:{}});
+const pnDocNovo=()=>({schemaVersion:1,_syncTs:0,dispensados:{},estoque:{itens:{},prazo:{v:14,em:0}},cenarios:{},emitidos:{}});
 const pnObj=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{};
 function pnDocNorm(d){const o=pnObj(d),e=pnObj(o.estoque),p=pnObj(e.prazo);
   return {schemaVersion:1,_syncTs:+o._syncTs||0,dispensados:{...pnObj(o.dispensados)},
-    estoque:{itens:{...pnObj(e.itens)},prazo:{v:p.v>0?+p.v:14,em:+p.em||0}},cenarios:{...pnObj(o.cenarios)}};}
+    estoque:{itens:{...pnObj(e.itens)},prazo:{v:p.v>0?+p.v:14,em:+p.em||0}},cenarios:{...pnObj(o.cenarios)},emitidos:{...pnObj(o.emitidos)}};}
 // dispensado volta se piorar (nível mais grave que o da hora) ou depois de PN_DISP_DIAS dias
 function pnDispensado(ins,disp,nowMs){
   const d=disp&&disp[ins.id];if(!d||d.off)return false;
@@ -4890,6 +5123,12 @@ function pnDocMerge(a,b,nowMs){
   new Set([...Object.keys(A.cenarios),...Object.keys(B.cenarios)]).forEach(id=>{
     const x=A.cenarios[id],y=B.cenarios[id],v=!x?y:!y?x:((y.em||0)>(x.em||0)?y:x);
     if(v&&!(v.off&&nowMs-(v.em||0)>90*PN_DAY))o.cenarios[id]=v;});
+  // EV9.4 (v2.80): relatórios emitidos — por id; o conteúdo nunca muda depois de emitido, só a lápide (off) de apagar vence
+  // pelo `em` mais novo; a lápide some depois de 90 dias. A união por id também devolve um emitido que um aparelho em versão
+  // antiga (que não conhece o campo) tenha deixado de gravar.
+  new Set([...Object.keys(A.emitidos),...Object.keys(B.emitidos)]).forEach(id=>{
+    const x=A.emitidos[id],y=B.emitidos[id],v=!x?y:!y?x:((y.em||0)>(x.em||0)?y:x);
+    if(v&&!(v.off&&nowMs-(v.em||0)>90*PN_DAY))o.emitidos[id]=v;});
   o._syncTs=Math.max(A._syncTs,B._syncTs);
   return o;
 }
@@ -4904,6 +5143,62 @@ function pnMedidas(ctl,tRef){
     return {c,nome:CTL.avNome(c),prim:p,ult:u,dif:s.length>1?Math.round((u.v-p.v)*10)/10:null};}).filter(Boolean);
   const mets=new Set(ds.map(d=>CTL.avDoDia(avs,d).metodo).filter(Boolean));
   return {n:ds.length,de:ds[ds.length-1],ate:ds[0],linhas,metodoMudou:mets.size>1,ultimaFora:null};
+}
+// EV9.2 (v2.60, B1, B3 e B7 do roadmap de evolução, Q37): alimentação × resultado, como ASSOCIAÇÃO (não causa).
+// B1 · calorias × tendência do peso, por semana (seg–dom): média de kcal dos dias FECHADOS no Dieta sem estimativa (≥ 4 na
+//      semana) × variação da tendência do peso (EWMA do pnPeso) do domingo anterior ao domingo da semana (exige pesagem antes e
+//      dentro da semana). ρ de Spearman com IC; com ≥ 3 semanas de cada lado, ritmo médio abaixo × acima da mediana de kcal.
+// B3 · adesão à dieta × cintura: intervalos entre duas medidas da cintura com o mesmo método (≥ 7 dias); adesão = média das
+//      notas da dieta (pnDia: no plano/refeed 1, parcial 0,5, fora 0) nos dias avaliados do intervalo (≥ 5) × cm por semana.
+// B7 · plantão × consumo: dias fechados no Dieta por tipo de dia do ciclo do Control (plantão, treino, descanso, regenerativo),
+//      com proteína média, kcal média (só sem estimativa) e dias na meta de kcal (±10%), cada um com o próprio n.
+// Mínimos (constantes): B1 8 semanas, B3 6 intervalos, B7 5 dias por tipo. B8 (cardápio × consumo) espera a Q15 do Dieta.
+const PN_ALIM={semanas:26,minSem:8,diasSem:4,minInt:6,diasInt:5,intMin:7,diasB7:84,minTipo:5,ladoMin:3};
+function pnSemanaDe(k){const d=new Date(pnNoon(k)),w=(d.getDay()+6)%7;return pnAddDays(k,-w);}
+function pnTendEm(trend,t){let v=null;for(const p of trend){if(p.t<=t)v=p.v;else break;}return v;}
+function pnAlimentacao(ctl,dta,nowMs,opt){
+  const cfg={...PN_ALIM,...(opt||{})},C=ctl||{},hoje=pnKey(nowMs),out={cfg,ate:hoje};
+  const dias=dta?pnDietaDias(dta).filter(d=>d.k<=hoje):[],num=v=>v!=null&&isFinite(+v)?+v:null;
+  // B1
+  {const iniSem=pnAddDays(pnSemanaDe(hoje),-7*(cfg.semanas-1)),pes=pnPesagens(C.biometrics,nowMs),trend=pnEwma(pes,PN_RITMO.alpha);
+    const porSem={};dias.filter(d=>d.kcalOk&&d.k>=iniSem&&pnSemanaDe(d.k)<pnSemanaDe(hoje)).forEach(d=>{(porSem[pnSemanaDe(d.k)]=porSem[pnSemanaDe(d.k)]||[]).push(d.kcal);});
+    const pares=[];let semPeso=0;
+    Object.keys(porSem).sort().forEach(w=>{const ks=porSem[w];if(ks.length<cfg.diasSem)return;
+      const fim=pnAddDays(w,6),t0=pnNoon(pnAddDays(w,-1)),t1=pnNoon(fim);
+      const antes=pes.some(p=>p.t<=t0),dentro=pes.some(p=>p.t>t0&&p.t<=t1);
+      if(!antes||!dentro){semPeso++;return;}
+      pares.push({semana:w,kcal:ks.reduce((a,b)=>a+b,0)/ks.length,nDias:ks.length,dPeso:pnTendEm(trend,t1)-pnTendEm(trend,t0)});});
+    const n=pares.length,b={n,min:cfg.minSem,semPeso,pares,periodo:n?{de:pares[0].semana,ate:pnAddDays(pares[n-1].semana,6)}:null,ok:false};
+    if(n>=cfg.minSem){const sp=pnSpearman(pares.map(p=>p.kcal),pares.map(p=>p.dPeso));
+      if(sp){Object.assign(b,{ok:true,r:sp.r,ci:sp.ci});
+        const ord=pares.map(p=>p.kcal).sort((a,c)=>a-c),md=ord.length%2?ord[ord.length>>1]:(ord[ord.length/2-1]+ord[ord.length/2])/2;
+        const ab=pares.filter(p=>p.kcal<md),ac=pares.filter(p=>p.kcal>md),m=a=>a.reduce((s,p)=>s+p.dPeso,0)/a.length,mk=a=>a.reduce((s,p)=>s+p.kcal,0)/a.length;
+        b.mediana=md;if(ab.length>=cfg.ladoMin&&ac.length>=cfg.ladoMin)b.lados={abaixo:{n:ab.length,kcal:mk(ab),dPeso:m(ab)},acima:{n:ac.length,kcal:mk(ac),dPeso:m(ac)}};}
+      else b.semVariacao=true;}
+    out.b1=b;}
+  // B3
+  {const avs=(C.avaliacoes||[]).filter(a=>a&&typeof a.data==="string"&&a.data<=hoje),serie=CTL.avSerie(avs,"cintura");
+    const cx=pnAdesaoCtx(C,nowMs,dta),pares=[],fech=new Set(Object.keys((dta&&dta.dias)||{}).filter(k=>{const d=dta.dias[k];return d&&!d.off&&d.completo;}));let metodo=0,poucos=0;
+    for(let i=1;i<serie.length;i++){const a=serie[i-1],z=serie[i],gap=Math.round((pnNoon(z.data)-pnNoon(a.data))/PN_DAY);if(gap<cfg.intMin)continue;
+      const ma=(CTL.avDoDia(avs,a.data)||{}).metodo,mz=(CTL.avDoDia(avs,z.data)||{}).metodo;if(ma&&mz&&ma!==mz){metodo++;continue;}
+      // CX-182 (v2.61): só dias FECHADOS no Dieta (dias[k].completo) com avaliação válida; entre eles vale a do Control (pnAvalDia)
+      const notas=[];for(let k=pnAddDays(a.data,1);k<=z.data;k=pnAddDays(k,1)){if(!fech.has(k))continue;const v=pnDia(cx,k).dieta;if(v!=null)notas.push(v);}
+      if(notas.length<cfg.diasInt){poucos++;continue;}
+      pares.push({de:a.data,ate:z.data,dias:gap,adesao:notas.reduce((s,v)=>s+v,0)/notas.length*100,nAval:notas.length,cmSem:(z.v-a.v)/(gap/7)});}
+    const n=pares.length,b={n,min:cfg.minInt,medidas:serie.length,metodo,poucos,pares,periodo:n?{de:pares[0].de,ate:pares[n-1].ate}:null,ok:false};
+    if(n>=cfg.minInt){const sp=pnSpearman(pares.map(p=>p.adesao),pares.map(p=>p.cmSem));if(sp)Object.assign(b,{ok:true,r:sp.r,ci:sp.ci});else b.semVariacao=true;}
+    out.b3=b;}
+  // B7
+  {const de=pnAddDays(hoje,-(cfg.diasB7-1)),cx=pnAdesaoCtx(C,nowMs,dta),tipos={plantao:"Plantão",treino:"Treino",descanso:"Descanso",reg:"Regenerativo"},g={};
+    let semEscala=0;
+    dias.filter(d=>d.completo&&d.k>=de).forEach(d=>{const pl=pnPlanoDia(cx,d.k);if(pl==null){semEscala++;return;}
+      const s=String(pl).toLowerCase(),t=CTL.isPlantao(pl)?"plantao":s.slice(0,4)==="desc"?"descanso":s.slice(0,3)==="reg"?"reg":"treino";
+      (g[t]=g[t]||[]).push(d);});
+    const linhas=Object.keys(tipos).filter(t=>g[t]).map(t=>{const a=g[t],kk=a.filter(d=>d.kcalOk),notas=kk.map(d=>pnKcalNota(d.kcal,pnKcalMeta(dta,d.k))).filter(v=>v!=null);
+      return {tipo:t,nome:tipos[t],n:a.length,p:a.reduce((x,d)=>x+d.p,0)/a.length,nKcal:kk.length,kcal:kk.length?kk.reduce((x,d)=>x+d.kcal,0)/kk.length:null,
+        nMeta:notas.length,naMeta:notas.length?notas.filter(v=>v===1).length:null,poucos:a.length<cfg.minTipo};});
+    out.b7={de,linhas,semEscala,total:linhas.reduce((x,l)=>x+l.n,0)};}
+  return out;
 }
 // EV1.4 (v1.50): pacote da cópia do hub. docs: {control, tracker, dieta, painel} (documentos inteiros, como lidos);
 // lidoPor: {app: ms} da última leitura de cada um. Tira "push" (inscrições de aviso de cada aparelho). Nunca leva fotos.
@@ -4924,12 +5219,12 @@ function pnComprasMerge(a,b,nowMs){const m=new Map(),solto=[];
 // JSON com as chaves em ordem (para comparar documentos)
 const pnStable=x=>Array.isArray(x)?"["+x.map(pnStable).join(",")+"]":x&&typeof x==="object"?"{"+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+":"+pnStable(x[k])).join(",")+"}":JSON.stringify(x===undefined?null:x);
 // compara tudo menos o _syncTs (ordem das chaves não importa)
-function pnDocIgual(a,b){const s=d=>{const o=pnDocNorm(d);return pnStable({d:o.dispensados,e:o.estoque,c:o.cenarios});};return s(a)===s(b);}
+function pnDocIgual(a,b){const s=d=>{const o=pnDocNorm(d);return pnStable({d:o.dispensados,e:o.estoque,c:o.cenarios,r:o.emitidos});};return s(a)===s(b);}   // CX-190 (v2.81): emitidos contam
 // Lê a linha do usuário, mescla com o local e grava se o remoto ficou para trás. Só toca a tabela painel_data.
 // EV1.6 (v1.50, CX-38): gravação condicional da base comum (hubDocSync, bloco hub-comum): o update só vale se ninguém
 // gravou depois da leitura; senão relê e mescla (até 3 vezes). O Painel é o único app aberto no PC e no celular.
 // → {doc, enviado, erro, conflito?}
-const pnDocVazio=d=>{const o=pnDocNorm(d);return !Object.keys(o.dispensados).length&&!Object.keys(o.estoque.itens).length&&!o.estoque.prazo.em&&!Object.keys(o.cenarios).length;};
+const pnDocVazio=d=>{const o=pnDocNorm(d);return !Object.keys(o.dispensados).length&&!Object.keys(o.estoque.itens).length&&!o.estoque.prazo.em&&!Object.keys(o.cenarios).length&&!Object.keys(o.emitidos).length;};
 function pnDocSync(client,userId,local,nowMs,device){
   return hubDocSync(client,"painel_data",userId,local,nowMs,device,{norm:pnDocNorm,merge:pnDocMerge,igual:pnDocIgual,vazio:pnDocVazio});
 }
@@ -5014,7 +5309,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="2.42";
+const APP_VERSION="2.84";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -5477,6 +5772,7 @@ function viewComp(){
       ${pr.nFech?`<div class="chartbox" style="height:190px"><canvas id="chCompProt" role="img" aria-label="Proteína por dia em gramas"></canvas></div>`:`<div class="empty">Nenhum dia fechado no Dieta nos últimos 28 dias.</div>`}</div>
     ${ingCard(pnDieta(dtaData(),c,tRef),tRef)}
     ${medCard(pnMedidas(c,tRef))}
+    ${alimCard(pnAlimentacao(c,dtaData(),tRef))}
     <div class="card c12"><h2>O que os dados dizem sobre a composição</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
   </div>`;
 }
@@ -5700,8 +5996,32 @@ function viewTre(){
       ${tr.recup.length?`<div class="vbars">${tr.recup.map(x=>`<div class="vb" title="${esc(x.nome+": "+x.score+" · "+x.faixa)}"><span class="vn">${esc(x.nome)}</span><span class="vt"><span class="vf" style="width:${x.score}%;background:${x.score<45?COR.amber:COR.s3}"></span></span><span class="num vv">${x.score}</span></div>`).join("")}</div>`:`<div class="empty">Nenhum treino nos últimos 10 dias.</div>`}</div>
     <div class="card c12"><h2>Carga semanal</h2><div class="cs">Σ PSE × minutos por semana (7 dias corridos), últimas 8 semanas, e a média das 4 últimas</div>
       ${tr.carga.semanas.some(w=>w.carga>0)?`<div class="chartbox" style="height:180px"><canvas id="chTreCarga" role="img" aria-label="Carga semanal"></canvas></div>`:`<div class="empty">Sem PSE registrada.</div>`}</div>
+    ${plantaoCard(pnPlantaoTreino(c,t,tRef))}
     <div class="card c12"><h2>O que os dados dizem sobre o treino</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
   </div>`;
+}
+// EV9.3 (v2.70): cartão "Plantão e treino · associação" — C2, C1, C7 e A3, contando o que é comparável antes de comparar
+function plantaoCard(p){
+  const L=(t)=>`<div class="cs" style="margin:2px 0 0">${t}</div>`,fx=o=>Object.keys(o).sort().map(k=>`${esc(k)} ${o[k]}`).join(" · ")||"nenhuma";
+  const c2=p.c2,c1=p.c1,c7=p.c7,a3=p.a3;
+  let t2;
+  if(c2.semPos)t2=`<span class="muted">Nenhuma sessão pós-plantão nos últimos ${p.cfg.dias} dias.</span>`;
+  else if(c2.inseparavel)t2=`<b>Não dá para separar o plantão da ficha</b>: nenhum exercício foi feito pelo menos 2 vezes nas duas condições, então qualquer diferença seria da ficha, não do plantão.`;
+  else t2=`Nos ${c2.comparaveis.length} exercício(s) feitos 2 vezes ou mais nas duas condições: e1RM médio <span class="num">${pnF(c2.dif,1,true)}</span>% no pós-plantão${L(c2.comparaveis.slice(0,6).map(x=>`${esc((FICHAS&&FICHAS.exercicios&&FICHAS.exercicios[x.ex]&&FICHAS.exercicios[x.ex].nome)||x.ex)} ${pnF(x.dif,1,true)}% (${x.n[0]} × ${x.n[1]})`).join(" · "))}`;
+  const e2=c2.semPos?"":L(`${c2.nPos} sessões pós-plantão (fichas: ${fx(c2.fichasPos)}) e ${c2.nOut} outras (${fx(c2.fichasOut)})${c2.mesmaFicha?` · o pós-plantão foi sempre a ficha ${esc(c2.mesmaFicha)}${c2.mesmaFichaSoPos?", que não aparece em outros dias":""}`:""} · ${c2.soPos} de ${c2.exPos} exercício(s) do pós-plantão nunca feitos em outro dia`);
+  const t1=c1.n?`${c1.dif?`Noites de menos de 6 h × 7 h ou mais: <span class="num">${pnF(c1.dif.d,1,true)}</span> p.p. (IC 95% ${pnF(c1.dif.ci[0],1)} a ${pnF(c1.dif.ci[1],1)})`:`<span class="muted">Diferença precisa de 20 treinos e 5 em cada grupo</span>`}${L(`${c1.n} treinos com o sono da véspera · ${c1.nCurto} depois de noite curta, ${c1.curtoPos} deles pós-plantão${c1.nCurto&&c1.curtoPos===c1.nCurto?": sono curto e plantão andam juntos e não se separam aqui":""}`)}`:`<span class="muted">Nenhum treino com o sono da véspera registrado.</span>`;
+  const t7=c7.ok?`ρ <span class="num">${pnF(c7.r,2,true)}</span>${c7.ci?` <span class="muted">(IC 95% ${pnF(c7.ci[0],2,true)} a ${pnF(c7.ci[1],2,true)})</span>`:""} · ${c7.n} sessões · ${pnFmtDate(c7.periodo.de)} a ${pnFmtDate(c7.periodo.ate)}${L(`${c7.nPos} delas pós-plantão`)}`
+    :`<span class="muted">${c7.semVariacao?`sem variação numa das medidas · ${c7.n} sessões`:`dados insuficientes · ${c7.n} de ${c7.min} sessões com a recuperação do pré-treino`}</span>`;
+  const t3=a3.semEscala?`<span class="muted">Sem a escala do Control (âncora do ciclo), não há como saber o dia seguinte ao plantão.</span>`
+    :`<table class="stab"><thead><tr><th>Medida</th><th>Pós-plantão × outros dias</th></tr></thead><tbody>${a3.linhas.map(l=>`<tr><td>${esc(l.nome)} <small>${esc(l.un)}</small></td><td>${l.ok&&l.w&&l.w.semVariacao?`<span class="muted">sem variação nas duas condições</span><small>${pnF(l.w.mA,1)} × ${pnF(l.w.mB,1)} · ${l.nPos} × ${l.nOut} dias</small>`:l.ok&&l.w?`<span class="num">${pnF(l.w.d,1,true)}</span> ${esc(l.un)} <span class="muted">(IC 95% ${pnF(l.w.ci[0],1,true)} a ${pnF(l.w.ci[1],1,true)})</span><small>${pnF(l.w.mA,1)} × ${pnF(l.w.mB,1)} · ${l.nPos} × ${l.nOut} dias</small>`:`<span class="muted">poucos dias</span><small>${l.nPos} × ${l.nOut} dias (precisa de ${p.cfg.grupoMin} em cada)</small>`}</td></tr>`).join("")}</tbody></table>`;
+  return `<div class="card c12"><h2>Plantão e treino · associação</h2>
+    <div class="cs">Últimos ${p.cfg.dias} dias. Pós-plantão do treino: a marca do Tracker (Histórico, pré-treino ou papel da ficha). Desempenho: e1RM de cada exercício contra ele mesmo nos 60 dias antes. Associação, não causa: plantão, ficha, sono e horário mudam juntos.</div>
+    <div class="rows" style="margin-top:8px">
+      <div><b>Plantão × desempenho por exercício</b><div>${t2}</div>${e2}</div>
+      <div style="margin-top:10px"><b>Sono × desempenho</b><div>${t1}</div></div>
+      <div style="margin-top:10px"><b>Recuperação percebida × desempenho</b><div class="cs">Recuperação do pré-treino no Tracker × desempenho da sessão. Mínimo de ${c7.min} sessões.</div><div>${t7}</div></div>
+      <div style="margin-top:10px"><b>Plantão × FC e pressão</b><div class="cs">Dia seguinte ao plantão (pelo ciclo do Control) × outros dias, fora o próprio dia do plantão; FC e pressão da manhã em casa e FC mínima da noite.</div>${t3}</div>
+    </div></div>`;
 }
 function drawTre(){
   const r=range(),tRef=tRefOf(r),t=trkData();if(!t||!FICHAS)return;
@@ -5754,8 +6074,46 @@ function viewSon(){
     <div class="card c6"><h2>HRV e FC mínima</h2><div class="cs">Últimos 90 dias (dois gráficos, cada um na sua escala)</div>
       <div class="chartbox" style="height:110px"><canvas id="chSonHrv" role="img" aria-label="HRV no sono"></canvas></div>
       <div class="chartbox" style="height:110px;margin-top:8px"><canvas id="chSonFc" role="img" aria-label="FC mínima no sono"></canvas></div></div>
+    ${sonoCardioCard(pnSonoCardio(c,tRef))}
     <div class="card c12"><h2>O que os dados dizem sobre sono e prontidão</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
   </div>`;
+}
+// EV9.1 (v2.50): cartão "Sono × FC e VFC" — ρ com IC, n e período por célula; menos de 14 pares, "dados insuficientes"
+function sonoCardioCard(sc){
+  const cel=x=>{
+    const per=x.periodo?" · "+pnFmtDate(x.periodo.de)+" a "+pnFmtDate(x.periodo.ate):"";
+    if(x.semVariacao)return `<td><span class="muted">sem variação numa das medidas</span><small>n ${x.n}${per}</small></td>`;
+    if(!x.ok)return `<td><span class="muted">dados insuficientes</span><small>${x.n} de ${x.min} pares${per}</small></td>`;
+    const g=x.dif?`<small>&lt; 6 h × 7 h ou mais: ${pnF(x.dif.d,1,true)} (IC 95% ${pnF(x.dif.ci[0],1)} a ${pnF(x.dif.ci[1],1)}) · ${x.nCurto} × ${x.nBom} noites</small>`:`<small>grupos &lt; 6 h × 7 h ou mais: ${x.nCurto} × ${x.nBom} noites (precisa de 5 em cada)</small>`;
+    return `<td>ρ <span class="num">${pnF(x.r,2,true)}</span>${x.ci?` <span class="muted">(IC 95% ${pnF(x.ci[0],2,true)} a ${pnF(x.ci[1],2,true)})</span>`:""}<small>n ${x.n} · ${pnFmtDate(x.periodo.de)} a ${pnFmtDate(x.periodo.ate)}</small>${g}</td>`;
+  };
+  const princ=sc.linhas.filter(l=>!l.aParte),parte=sc.linhas.filter(l=>l.aParte);
+  const linha=l=>`<tr><td>${esc(l.nome)} <small>${esc(l.un)}</small></td>${cel(l.noturno)}${cel(l.total24)}</tr>`;
+  return `<div class="card c12"><h2>Sono × FC e VFC · associação</h2>
+    <div class="cs">Correlação de postos (ρ, de −1 a 1) entre as horas de sono e cada medida da mesma noite; a FC de repouso é a da pressão em casa na manhã em que se acorda. Últimos ${sc.cfg.dias} dias: ${sc.noites} noites com sono, ${sc.comCochilo} com cochilo. Cada célula usa só as noites com as duas medidas (n); com menos de ${sc.cfg.min} pares, não há medida. Associação, não causa: sono e FC mudam juntos com treino, plantão, doença e protocolo.</div>
+    <table class="stab"><thead><tr><th>Medida</th><th>Sono noturno</th><th>Sono em 24 h (com cochilos)</th></tr></thead><tbody>${princ.map(linha).join("")}
+    <tr><td colspan="3"><small>À parte: a FC média noturna não é FC de repouso (inclui os despertares e o sono leve).</small></td></tr>${parte.map(linha).join("")}</tbody></table></div>`;
+}
+// EV9.2 (v2.60): cartão "Alimentação e resultado · associação" — B1 calorias × peso, B3 adesão × cintura, B7 plantão × consumo
+function alimCard(a){
+  const per=p=>p?pnFmtDate(p.de)+" a "+pnFmtDate(p.ate):"";
+  const rho=b=>`ρ <span class="num">${pnF(b.r,2,true)}</span>${b.ci?` <span class="muted">(IC 95% ${pnF(b.ci[0],2,true)} a ${pnF(b.ci[1],2,true)})</span>`:""}`;
+  const falta=(b,un)=>b.semVariacao?`sem variação numa das medidas · ${b.n} ${un}`:`dados insuficientes · ${b.n} de ${b.min} ${un}`;
+  const b1=a.b1,b3=a.b3,b7=a.b7;
+  const t1=b1.ok?`${rho(b1)} · ${b1.n} semanas · ${per(b1.periodo)}${b1.lados?`<div class="cs" style="margin:2px 0 0">Semanas abaixo da mediana (${pnF(b1.mediana)} kcal): tendência do peso ${pnF(b1.lados.abaixo.dPeso,2,true)} kg/sem (${b1.lados.abaixo.n}) · acima: ${pnF(b1.lados.acima.dPeso,2,true)} kg/sem (${b1.lados.acima.n})</div>`:""}`
+    :`<span class="muted">${falta(b1,"semanas")}</span>${b1.semPeso?`<div class="cs" style="margin:2px 0 0">${b1.semPeso} semana(s) com 4 dias fechados ficaram de fora por falta de pesagem antes ou dentro delas</div>`:""}`;
+  // CX-183 (v2.61): as exclusões aparecem com ou sem correlação
+  const exc3=`<div class="cs" style="margin:2px 0 0">${b3.medidas} medidas da cintura${b3.metodo?` · ${b3.metodo} intervalo(s) fora por troca de método`:""}${b3.poucos?` · ${b3.poucos} intervalo(s) fora por ter menos de ${a.cfg.diasInt} dias fechados e avaliados`:""}</div>`;
+  const t3=(b3.ok?`${rho(b3)} · ${b3.n} intervalos · ${per(b3.periodo)}`:`<span class="muted">${falta(b3,"intervalos")}</span>`)+exc3;
+  const t7=b7.linhas.length?`<table class="stab"><thead><tr><th>Tipo de dia</th><th>Dias fechados</th><th>Proteína</th><th>Calorias</th><th>Na meta de kcal</th></tr></thead><tbody>${b7.linhas.map(l=>`<tr><td>${esc(l.nome)}${l.poucos?` <small>poucos dias</small>`:""}</td><td><span class="num">${l.n}</span></td><td><span class="num">${pnF(l.p)}</span> g</td><td>${l.kcal!=null?`<span class="num">${pnF(l.kcal)}</span> kcal <small>${l.nKcal} dias sem estimativa</small>`:"—"}</td><td>${l.nMeta?`<span class="num">${l.naMeta}</span> de ${l.nMeta}`:"sem meta"}</td></tr>`).join("")}</tbody></table>${b7.semEscala?`<small class="muted">${b7.semEscala} dia(s) sem a escala do Control ficaram de fora</small>`:""}`
+    :`<div class="empty">Nenhum dia fechado no Dieta nos últimos ${a.cfg.diasB7} dias com a escala do Control.</div>`;
+  return `<div class="card c12"><h2>Alimentação e resultado · associação</h2>
+    <div class="cs">Só dias fechados no Dieta. Associação, não causa: fase do protocolo, GLP-1, treino e água mudam junto. O cardápio × consumo espera o registro de planejado × realizado no Dieta (Q15).</div>
+    <div class="rows" style="margin-top:8px">
+      <div><b>Calorias × peso</b><div class="cs">Por semana (seg a dom): média de kcal dos dias fechados sem estimativa (4 ou mais) × variação da tendência do peso na semana. A tendência suaviza as pesagens e atrasa alguns dias. Mínimo de ${b1.min} semanas.</div><div>${t1}</div></div>
+      <div style="margin-top:10px"><b>Adesão à dieta × cintura</b><div class="cs">Entre duas medidas da cintura com o mesmo método: adesão média (no plano 100, parcial 50, fora 0) nos dias fechados no Dieta × cm por semana. Mínimo de ${b3.min} intervalos.</div><div>${t3}</div></div>
+      <div style="margin-top:10px"><b>Consumo por tipo de dia</b><div class="cs">Últimos ${a.cfg.diasB7} dias, pelo ciclo do Control; cada coluna com o próprio número de dias.</div>${t7}</div>
+    </div></div>`;
 }
 function drawSon(){
   const r=range(),tRef=tRefOf(r),c=ctlData();if(!c)return;
@@ -6078,7 +6436,7 @@ function iaCardSemana(){
 }
 function iaCardAju(){
   const k=iaChave();
-  return `<div class="card c12"><h2>IA (resumos e relatórios)</h2><div class="cs">Chave da API da Anthropic, guardada só neste navegador (nunca sincroniza nem vai para o Supabase). Modelo ${PN_IA.modelo}; cada resumo custa centavos de dólar, cobrados na sua conta da API.</div>
+  return `<div class="card c12"><h2>IA (resumos e relatórios)</h2><div class="cs">Chave da API da Anthropic, guardada só neste navegador (nunca sincroniza nem vai para o Supabase). O resumo que entra num relatório emitido é guardado com ele e sincroniza; a chave, não. Modelo ${PN_IA.modelo}; cada resumo custa centavos de dólar, cobrados na sua conta da API.</div>
     ${k?`<dl class="kv"><dt>Chave</dt><dd class="num">${esc(k.slice(0,10))}…${esc(k.slice(-4))}</dd></dl>
       <div class="row"><button type="button" class="btn" data-act="ia-testar"${iaOcupado?" disabled":""}>Testar a chave</button><button type="button" class="btn" data-act="ia-apagar">Apagar a chave deste navegador</button></div>`
     :`<div class="field"><label for="iaKey">Chave da API</label><input id="iaKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></div>
@@ -6096,11 +6454,21 @@ async function iaAcao(act){
 }
 
 // ---------------- tela Relatórios (F8.3) ----------------
-let relTipo="med",relDias=null;
+let relTipo="med",relDias=null,relVer=null;   // relVer: id do relatório emitido aberto (EV9.4)
 function relJanelas(){const c=ctlData()||{},h=pnKey(Date.now()),cs=(c.consults||[]).filter(x=>x&&x.date&&String(x.date).slice(0,10)<h).map(x=>String(x.date).slice(0,10)).sort();
   const o=[[90,"90 dias"],[180,"180 dias"]];if(cs.length){const d=Math.max(7,Math.round((pnNoon(h)-pnNoon(cs[cs.length-1]))/PN_DAY));o.unshift([d,"desde a última consulta ("+pnFmtDate(cs[cs.length-1])+")"]);}return o;}
 function relAtual(){const c=ctlData(),t=trkData(),js=relJanelas();if(relDias==null)relDias=js[0][0];const tRef=tRefOf(range());
-  return relTipo==="med"?pnRelMedico(c,t,FICHAS,tRef,relDias):pnRelPersonal(c,t,FICHAS,tRef,relDias);}
+  // EV9.4 (Q30): o documento do Control chega já filtrado pelo destino
+  return relTipo==="med"?pnRelMedico(c,t,FICHAS,tRef,relDias):relTipo==="nut"?pnRelNutri(pnDadosDestino(c,"nut"),dtaData(),tRef,relDias):pnRelPersonal(pnDadosDestino(c,"per"),t,FICHAS,tRef,relDias);}
+// relatório mostrado: o emitido aberto (guardado, nunca recalculado) ou o atual
+function relMostrado(){const e=relVer?pnEmitidos(PDOC).find(x=>x.id===relVer):null;if(relVer&&!e)relVer=null;return e?{rel:e.rel,ia:e.ia,emit:e}:(()=>{const rel=relAtual();return {rel,ia:relIa[pnRelIaChave(rel)],emit:null};})();}
+const REL_DESC={med:"Composição, pressão, exames, doses registradas, Hct e doações, mudanças e temas.",per:"Força, volume, carga, recuperação, composição, proteína e sono — sem doses nem exames.",nut:"Composição e medidas, alimentação dos dias fechados no Dieta, consumo por tipo de dia e sono — sem doses nem exames."};
+function emitidosCard(){
+  const es=pnEmitidos(PDOC),hm=t=>{const d=new Date(t);return pnFmtDate(pnKey(t))+" às "+pnPad(d.getHours())+":"+pnPad(d.getMinutes());};
+  return `<div class="card c12 noprint"><h2>Relatórios emitidos</h2><div class="cs">A versão emitida fica guardada como estava (texto, período e fontes) e não muda se um dado for corrigido depois. Vale no PC e no celular (tabela do Painel).</div>
+    ${es.length?`<table class="stab"><thead><tr><th>Emitido</th><th>Para</th><th>Período</th><th></th></tr></thead><tbody>${es.map(e=>`<tr${e.id===relVer?' class="sel"':""}><td>${hm(e.emitidoEm)}</td><td>${esc((PN_DESTINOS[e.tipo]||{}).nome||e.tipo)}</td><td>${esc(e.periodo)}</td><td><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end"><button type="button" class="btn" data-relver="${esc(e.id)}">${e.id===relVer?"Aberto":"Abrir"}</button><button type="button" class="btn" data-relapaga="${esc(e.id)}">Apagar</button></div></td></tr>`).join("")}</tbody></table>`
+      :`<div class="empty">Nenhum relatório emitido ainda. Use "Emitir esta versão" para guardar o que vai entregar.</div>`}</div>`;
+}
 function relHtml(rel,ia){
   return `<div class="relp" id="relPrint"><div class="relh"><h2>${esc(rel.titulo)}</h2><div class="cs">${esc(rel.periodo)}</div></div>
     ${ia?`<section><h3>Resumo</h3>${iaHtml(ia)}</section>`:""}
@@ -6111,29 +6479,44 @@ function relHtml(rel,ia){
 }
 function viewRel(){
   const c=ctlData();
-  if(!c&&!trkData())return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado.</div></div>`}</div>`;
+  // CX-194 (v2.81): sem Control e Tracker, os emitidos continuam acessíveis (lista e abertura, sem recalcular); o aviso de
+  // ausência de dados vale só para montar o relatório atual
+  if(!c&&!trkData()){const aberto=relVer&&pnEmitidos(PDOC).some(x=>x.id===relVer);
+    if(!aberto)return `<div class="g12">${semDados()||`<div class="card c12"><div class="empty">Nenhum dado do Control nem do Tracker para montar o relatório atual.</div></div>`}${emitidosCard()}</div>`;}
   const js=relJanelas();if(relDias==null||!js.some(j=>j[0]===relDias))relDias=js[0][0];
-  const rel=relAtual(),ia=relIa[pnRelIaChave(rel)];
+  const m=relMostrado(),rel=m.rel,ia=m.ia,em=m.emit;
+  if(em)return `<div class="g12">${semDados()}
+    <div class="card c12 noprint"><div class="ch" style="flex-wrap:wrap;gap:10px"><h2>Relatório emitido</h2><span class="sp"></span><button type="button" class="btn" data-act="rel-atual">Voltar ao relatório atual</button></div>
+      <div class="cs">Emitido em ${pnFmtDate(pnKey(em.emitidoEm))} às ${pnPad(new Date(em.emitidoEm).getHours())}:${pnPad(new Date(em.emitidoEm).getMinutes())} para ${esc((PN_DESTINOS[em.tipo]||{}).nome||em.tipo)} · versão guardada: correções feitas depois não mudam este texto.</div>
+      <div class="row"><button type="button" class="btn pri" data-act="rel-print">Imprimir ou salvar em PDF</button><button type="button" class="btn" data-act="rel-copiar">Copiar texto</button></div></div>
+    <div class="card c12">${relHtml(rel,ia)}<p class="reln">Emitido em ${pnFmtDate(pnKey(em.emitidoEm))} pelo Painel.</p></div>
+    ${emitidosCard()}
+  </div>`;
   return `<div class="g12">${semDados()}
     <div class="card c12 noprint"><div class="ch" style="flex-wrap:wrap;gap:10px"><h2>Relatórios</h2><span class="sp"></span>
-      <div class="seg" role="group" aria-label="Para quem"><button type="button" data-rt="med" aria-pressed="${relTipo==="med"}">Médico</button><button type="button" data-rt="per" aria-pressed="${relTipo==="per"}">Personal</button></div>
+      <div class="seg" role="group" aria-label="Para quem"><button type="button" data-rt="med" aria-pressed="${relTipo==="med"}">Médico</button><button type="button" data-rt="per" aria-pressed="${relTipo==="per"}">Personal</button><button type="button" data-rt="nut" aria-pressed="${relTipo==="nut"}">Nutricionista</button></div>
       <select id="relDias" aria-label="Período">${js.map(([d,n])=>`<option value="${d}"${d===relDias?" selected":""}>${esc(n)}</option>`).join("")}</select></div>
-      <div class="cs">${relTipo==="med"?"Composição, pressão, exames, doses registradas, Hct e doações, mudanças e temas.":"Força, volume, carga, recuperação, composição, proteína e sono — sem doses nem exames."} Termina no fim do período escolhido no topo.</div>
-      <div class="row"><button type="button" class="btn pri" data-act="rel-print">Imprimir ou salvar em PDF</button><button type="button" class="btn" data-act="rel-copiar">Copiar texto</button>
+      <div class="cs">${REL_DESC[relTipo]} Termina no fim do período escolhido no topo.</div>
+      <div class="row"><button type="button" class="btn pri" data-act="rel-print">Imprimir ou salvar em PDF</button><button type="button" class="btn" data-act="rel-copiar">Copiar texto</button><button type="button" class="btn" data-act="rel-emitir"${rel.secoes.length?"":" disabled"}>Emitir esta versão</button>
         ${iaChave()?`<button type="button" class="btn" data-act="ia-rel"${iaOcupado?" disabled":""}>${iaOcupado?"Gerando…":ia?"Refazer resumo com IA":"Resumo com IA"}</button>`:""}</div></div>
     <div class="card c12">${relHtml(rel,ia)}</div>
+    ${emitidosCard()}
   </div>`;
 }
 async function iaRelatorio(){
   if(iaOcupado)return;const rel=relAtual(),txt=pnRelTexto(rel),chave=pnRelIaChave(rel);
-  const sis=PN_IA.sistema.replace(/Escreva no máximo 220 palavras[\s\S]*$/,"")+"Escreva um parágrafo de até 120 palavras que abra o "+(relTipo==="med"?"relatório para o médico":"relatório para o personal")+", destacando o que mudou no período e os temas; sem títulos e sem lista.";
+  const sis=PN_IA.sistema.replace(/Escreva no máximo 220 palavras[\s\S]*$/,"")+"Escreva um parágrafo de até 120 palavras que abra o "+(relTipo==="med"?"relatório para o médico":relTipo==="nut"?"relatório para a nutricionista":"relatório para o personal")+", destacando o que mudou no período e os temas; sem títulos e sem lista.";
   if(!await iaPrevia("Resumo do relatório com IA",sis,txt))return;
   iaOcupado=true;render();
   try{const o=await iaChamar(sis,txt,"medium");relIa[chave]=o.texto;toast("Resumo pronto");}catch(e){toast(e.message);}
   iaOcupado=false;render();
 }
 async function relAcao(act){
-  const rel=relAtual(),ia=relIa[pnRelIaChave(rel)];
+  const m=relMostrado(),rel=m.rel,ia=m.ia;
+  if(act==="rel-atual"){relVer=null;render();return;}
+  if(act==="rel-emitir"){if(m.emit)return;const c=ctlData(),t=trkData(),d=dtaData(),now=Date.now();
+    docSave(pnEmitir(PDOC,rel,{tipo:relTipo,dias:relDias,ia:ia||null,fontes:{control:c&&c._syncTs||null,tracker:t&&t._syncTs||null,dieta:d&&d._syncTs||null,lido:D.lido||null}},now));
+    relVer=null;render();toast("Relatório emitido e guardado");return;}
   if(act==="rel-print"){document.body.classList.add("imprimindo");window.print();setTimeout(()=>document.body.classList.remove("imprimindo"),500);return;}
   if(act==="rel-copiar"){const t=(ia?"RESUMO\n"+ia+"\n\n":"")+pnRelTexto(rel);
     try{await navigator.clipboard.writeText(t);toast("Texto copiado");}catch(e){toast("Não foi possível copiar aqui");}return;}
@@ -6153,7 +6536,7 @@ function viewAju(){
     <div class="card c6"><h2>Conta</h2><div class="cs">Leitura do Control e do Tracker pela nuvem</div>${conta}</div>
     <div class="card c6"><h2>Neste aparelho</h2><div class="cs">Retrato guardado para abrir sem internet</div>
       <dl class="kv"><dt>Retrato</dt><dd>${D.control||D.tracker||D.dieta?pnAgo(D.lido,now)+(idadeFontes().fontes.some(f=>f.defasada)?" · fontes com idades diferentes (veja ao lado)":""):"nenhum"}</dd><dt>Contas do Control</dt><dd class="num">v${esc(CTL_VER)}</dd><dt>Contas do Tracker</dt><dd class="num">v${esc(TRK_VER)}</dd><dt>Painel</dt><dd class="num">v${APP_VERSION}</dd></dl>
-      <dl class="kv"><dt>Dados do Painel</dt><dd>${hubGravHtml(docEst())}<small class="muted" style="display:block">estoque, cenários e insights dispensados</small></dd></dl>
+      <dl class="kv"><dt>Dados do Painel</dt><dd>${hubGravHtml(docEst())}<small class="muted" style="display:block">estoque, cenários, insights dispensados e relatórios emitidos</small></dd></dl>
       <div class="row"><button type="button" class="btn" data-act="limpar">Apagar o retrato deste aparelho</button><button type="button" class="btn" data-act="copia-hub"${D.control||D.tracker||D.dieta?"":" disabled"}>Baixar cópia do hub</button></div>
       <div class="cs" style="margin-top:8px">A cópia junta os quatro documentos do retrato (Control, Tracker, Dieta e Painel, sem fotos) num arquivo com data. Tem dados de saúde: guarde em lugar seu.</div>
       <div class="hub-uso">${esc(USO.texto())} Vai junto na cópia do hub; nunca vai para a nuvem.</div></div>
@@ -6163,8 +6546,8 @@ function viewAju(){
     <div class="card c12"><h2>O que o Painel faz com os dados</h2>
       <ul class="plain"><li>Só lê as tabelas do Control e do Tracker. Nada que você faz aqui muda os apps.</li>
       <li>O retrato fica no IndexedDB deste navegador; "Apagar" tira só ele.</li>
-      <li>A única tabela em que o Painel grava é a dele (<code>painel_data</code>): os insights dispensados, o estoque (itens, compras, preços) e o prazo de compra.</li>
-      <li>A chave da IA fica só neste navegador e nunca sincroniza; o resumo gerado também fica só aqui.</li></ul></div>
+      <li>A única tabela em que o Painel grava é a dele (<code>painel_data</code>): os insights dispensados, o estoque (itens, compras, preços), o prazo de compra e os relatórios emitidos (texto guardado como foi entregue).</li>
+      <li>A chave da IA fica só neste navegador e nunca sincroniza. O resumo gerado fica só na tela, com uma exceção: ao emitir um relatório com resumo, o resumo passa a fazer parte do relatório emitido e vai junto para a tabela do Painel (PC e celular). A chave nunca vai.</li></ul></div>
   </div>`;
 }
 const INS_NOME={I0:"Poucas pesagens",I1:"Ritmo do peso",I2:"Qualidade da perda",I2b:"Bioimpedância antiga",I3:"Proteína",I4:"Resposta ao GLP-1",I20:"Projeção da meta",
@@ -6205,7 +6588,10 @@ document.addEventListener("click",async e=>{
   const ng=e.target.closest("[data-g]");if(ng){const first=VIEWS.find(v=>v.grupo===ng.dataset.g);if(first)goView(first.id);return;}
   const go=e.target.closest("[data-go]");if(go){goView(go.dataset.go);return;}
   const pk=e.target.closest("#perKind [data-k]");if(pk){per={kind:pk.dataset.k,off:0};lsSet("painel_periodo",per);render();return;}
-  const rt=e.target.closest("[data-rt]");if(rt){relTipo=rt.dataset.rt;render();return;}
+  const rt=e.target.closest("[data-rt]");if(rt){relTipo=rt.dataset.rt;relVer=null;render();return;}
+  const rv=e.target.closest("[data-relver]");if(rv){relVer=rv.dataset.relver;render();window.scrollTo(0,0);return;}
+  const ra=e.target.closest("[data-relapaga]");if(ra){const id=ra.dataset.relapaga,antigo=pnDocNorm(PDOC).emitidos[id];if(relVer===id)relVer=null;
+    docSave(pnEmitidoApagar(PDOC,id,Date.now()));render();toast("Relatório emitido apagado",()=>{docSave(pnEmitidoVolta(PDOC,antigo,Date.now()));render();});return;}
   const tm=e.target.closest("[data-tm]");if(tm){treModo=tm.dataset.tm;render();return;}
   const mr=e.target.closest("[data-mk]");if(mr){selMk=mr.dataset.mk;render();return;}
   const cg=e.target.closest("[data-chg]");if(cg){selChg=cg.dataset.chg;render();return;}
