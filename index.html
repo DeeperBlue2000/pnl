@@ -352,7 +352,7 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v2.87</div>
+<div id="verFooter" hidden>Painel · v2.88</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
@@ -2001,7 +2001,7 @@ const RETEST_BY_TIER={1:120,2:180,3:365};
 
 <!-- Contas puras do Tracker (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-tracker">
-// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.73 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Tracker v3.74 — não editar à mão.
 var TRK=(function(){
 "use strict";
 // Escala de percepção subjetiva de esforço da sessão (PSE, CR-10 de Foster), perguntada ao finalizar.
@@ -3012,10 +3012,10 @@ function deloadTriggers(sessoes,fichas,now,noites){
   const b0=bloco(0),b1=bloco(1),med=v=>v.reduce((a,c)=>a+c,0)/v.length;
   out.push({id:"motivacao",nome:"Motivação ≤ 2 por 2 ciclos",ativo:b0.length>0&&b1.length>0&&med(b0)<=2&&med(b1)<=2,disponivel:true,
     evid:[b1,b0].filter(v=>v.length).map(v=>Math.round(med(v)*10)/10),falta:(b0.length?0:1)+(b1.length?0:1)});
-  // 5) FC de repouso ≥ 5 bpm acima da média de 7 dias por ≥ 3 dias — FC mínima no sono, lida do Control (C3)
+  // 5) FC ≥ 5 bpm acima da média de 7 dias por ≥ 3 dias — FC média no sono, lida do Control (C3; até a v3.73, a mínima)
   const fc=noites?trFcTrigger(noites,now):null;
-  out.push(fc?{id:"fc",nome:"FC de repouso +5 bpm por 3 dias",ativo:fc.ativo,disponivel:true,evid:fc.ultimas,falta:fc.falta,base:fc.base}
-    :{id:"fc",nome:"FC de repouso +5 bpm por 3 dias",ativo:false,disponivel:false,evid:[],falta:null});
+  out.push(fc?{id:"fc",nome:"FC média no sono +5 bpm por 3 dias",ativo:fc.ativo,disponivel:true,evid:fc.ultimas,falta:fc.falta,base:fc.base}
+    :{id:"fc",nome:"FC média no sono +5 bpm por 3 dias",ativo:false,disponivel:false,evid:[],falta:null});
   return out;
 }
 // Deload ativo em `now`: períodos {inicio:"AAAA-MM-DD", fim:"AAAA-MM-DD"} (inclusivos)
@@ -3303,10 +3303,12 @@ function trDiaCiclo(ciclo,dia){
   const s=String(p[((d%n)+n)%n]||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   return s.slice(0,5)==="plant"?"plantao":s.slice(0,4)==="desc"?"descanso":s.slice(0,4)==="rege"?"regenerativo":"treino";
 }
-// Guia §9.8: FC de repouso ≥ 5 bpm acima da média de 7 dias por ≥ 3 dias. FC de repouso = FC mínima no sono (relógio).
+// Guia §9.8: FC de repouso ≥ 5 bpm acima da média de 7 dias por ≥ 3 dias. Desde a v3.74 (decisão do Marcel em 18/12/2026,
+// docs/Analise_FC_Noturna_Media_Minima_2026-12-18.md) a medida é a FC média no sono do relógio: a mínima é um minuto isolado,
+// ruidoso de uma noite para outra (r 0,32 entre noites seguidas, contra 0,71 da média).
 // Janela = hoje e os 2 dias anteriores; média = os 7 dias antes da janela (pelo menos 5 com registro).
 function trFcTrigger(noites,now){
-  const k=d=>dayKey(now-d*864e5),fc=d=>{const n=(noites||{})[k(d)];return n&&n.fcMin!=null?n.fcMin:null;};
+  const k=d=>dayKey(now-d*864e5),fc=d=>{const n=(noites||{})[k(d)];return n&&n.fc!=null?n.fc:null;};
   const ant=[3,4,5,6,7,8,9].map(fc).filter(v=>v!=null),ultimas=[2,1,0].map(d=>({dia:k(d),fc:fc(d)}));
   const base=ant.length>=5?Math.round(ant.reduce((a,b)=>a+b,0)/ant.length*10)/10:null;
   const faltaBase=Math.max(0,5-ant.length),faltaJan=ultimas.filter(u=>u.fc==null).length;
@@ -3842,12 +3844,13 @@ const PN_PRAZO={protMeta:3,h_supl:3,h_dieta:3,h_kcal:3,h_prot:3,h_agua:3,h_trein
 // CX-161 (v2.31): a pressão que o pnPA usa — a de casa, se houver alguma até o fim do período; senão, a do consultório
 const pnTemAte=(s,id,ref)=>!!(s&&s[id]&&Array.isArray(s[id].dias)&&s[id].dias.some(k=>k<=ref));
 const pnDepPA=(s,ref)=>pnTemAte(s,"paCasa",ref)?"paCasa":"paCons";
-// CX-159: a FC do I9 é a mínima se houver alguma até o fim do período; senão, a média (como o pnSeg)
-const pnDepFC=(s,ref)=>pnTemAte(s,"fcMin",ref)?"fcMin":"fcMed";
+// CX-159: a FC do I9 segue a série que o pnSeg usa. Desde a v2.88 (decisão do Marcel em 18/12/2026, docs/Analise_FC_Noturna_
+// Media_Minima_2026-12-18.md) é a média do sono se houver alguma até o fim do período; senão, a mínima
+const pnDepFC=(s,ref)=>pnTemAte(s,"fcMed",ref)?"fcMed":"fcMin";
 // fontes de cada placar; item função = escolhida pelas fontes e pelo fim do período, como a conta escolhe
 // CX-165/166 (v2.35): a adesão é datada pelas trilhas da própria conta (h_<trilha>, pnSources)
 const PN_HAB_IDS=["h_supl","h_dieta","h_kcal","h_prot","h_agua","h_treino","h_sono"];
-const PN_DEP={comp:["peso","bio","protMeta"],seg:["exames",pnDepPA],tre:["treinos","peso"],ade:PN_HAB_IDS,son:["sono","hrv","fcMin","deitar"]};
+const PN_DEP={comp:["peso","bio","protMeta"],seg:["exames",pnDepPA],tre:["treinos","peso"],ade:PN_HAB_IDS,son:["sono","hrv","fcMed","deitar"]};
 // CX-163 (v2.32): fontes de contexto — aparecem no cartão e no pacote, mas não entram na data da nota (a doação só muda a
 // leitura do hematócrito, que vem do exame)
 const PN_DEP_CTX={seg:["doacoes"]};
@@ -3855,7 +3858,7 @@ const pnDepIds=(deps,s,ref)=>[...new Set((deps||[]).map(d=>typeof d==="function"
 // fontes de cada insight (id inteiro e, sem ele, o prefixo antes de ":"); sem entrada = as do domínio
 const PN_DEP_INS={I0:["peso"],I1:["peso"],I2:["bio"],I2b:["bio"],I3:["protMeta"],I4:["peso","glp1"],I20:["peso"],I21:["dietaApp"],I22:["dietaApp","treinoCtl"],
   I5:["exames"],I6:[pnDepPA],I7:["exames"],I7b:["exames"],I8:["exames"],I9:[pnDepFC],I10:["treinos","peso"],I11:["treinos"],I12:["treinos"],
-  I13:["sono","hrv","fcMin"],I14:["sono","treinos"],I15:["spo2"],I16:PN_HAB_IDS,I16s:["sono"],I16d:["eaa","glp1"],
+  I13:["sono","hrv","fcMed"],I14:["sono","treinos"],I15:["spo2"],I16:PN_HAB_IDS,I16s:["sono"],I16d:["eaa","glp1"],
   "I17:dieta":["h_dieta","peso"],"I17:prot":["h_prot","treinos"],"I17:sono":["h_sono","treinos"],I18:["eaa","glp1"]};
 // Frescor de fontes até refKey (AAAA-MM-DD, o fim do período): {ate: dado mais novo usado, itens:[{id, nome, ate, dias, prazo, atrasada}], atrasadas}
 // ate de cada fonte = o último registro até refKey; dias = dias entre ele e refKey; fonte sem registro não é "atrasada" (a conta já a deixa de fora)
@@ -3877,7 +3880,7 @@ const PN_METODO={
   comp:"Ritmo do peso (50): inclinação do peso de tendência em 28 dias, com ao menos 3 pesagens, contra a faixa da meta do Control (perder: −1,0 a −0,5 %/semana). Qualidade da perda (30): fração de gordura no peso perdido entre as duas últimas bioimpedâncias (80% ou mais de gordura vale tudo; 50% ou menos, nada). Proteína (20): dias fechados no Dieta na meta do Dieta em 28 dias (precisa de 7).",
   seg:"Marcadores (40): exames julgados pela meta pessoal ou pela faixa do laudo, como no Control (fora da faixa pesa o dobro de fora da meta). Pressão (25): leituras em casa, se houver alguma (senão, as do consultório; leitura pontual fica fora), pela média dos últimos 7 dias quando há duas ou mais, senão a última, classificadas como no Control; entra na nota só se tiver até 60 dias. Hematócrito (20): último valor contra o teto. Retestes (15): exames com o reteste em dia. Exames e bioimpedância não vencem por dias: o reteste diz quando repetir.",
   tre:"Força dos âncoras (40): e1RM médio das últimas 4 semanas contra as 4 anteriores (−5% vale zero; +1% vale tudo). Volume na faixa (30): músculos prioritários com as séries da semana na faixa do Tracker. Carga da semana (15): ACWR entre 0,8 e 1,3. Consistência (15): treinos em 28 dias contra a meta semanal × 4. As contas são as do Tracker, copiadas.",
-  son:"Duração (40): média de 7 noites (5 h vale zero; 7 h vale tudo; precisa de 3 noites). Regularidade (20): variação do horário de deitar (30 min vale tudo; 90 min, nada). Regularidade usa o horário de deitar das últimas 14 noites (precisa de 5). HRV (20) e FC mínima no sono (20): média de 7 noites contra a base das 60 anteriores (escore z).",
+  son:"Duração (40): média de 7 noites (5 h vale zero; 7 h vale tudo; precisa de 3 noites). Regularidade (20): variação do horário de deitar (30 min vale tudo; 90 min, nada). Regularidade usa o horário de deitar das últimas 14 noites (precisa de 5). HRV (20) e FC média no sono (20): média de 7 noites contra a base das 60 anteriores (escore z).",
   ade:"Média simples das trilhas de hábitos com ao menos 7 dias com registro em 28. Adesão de cada trilha = média dos dias com registro; dia sem registro não é falha e aparece na completude (dias com registro sobre oportunidades). As doses ficam no acompanhamento clínico, fora da nota."};
 const PN_METODO_COMUM="Parte sem dado sai da conta: nota = pontos ÷ máximo das partes presentes. 75 ou mais é bom; 50 a 74, atenção; abaixo de 50, fora. Tudo é avaliado no fim do período escolhido.";
 // "agora", "há 5 min", "há 3 h", "há 2 dias"
@@ -4196,8 +4199,9 @@ function pnPlacarSeg(marc,pa,hct){
 }
 function pnSeg(ctl,nowMs){
   const C=ctl||{},marc=pnMarcadores(C,nowMs),pa=pnPA(C,nowMs),hct=pnHct(C,nowMs,marc);
-  const fcMin=pnNoites(C.daily,"sleepHrMin",nowMs),fc=fcMin.length?fcMin:pnNoites(C.daily,"sleepHr",nowMs);
-  return {marc,pa,hct,fc:{campo:fcMin.length?"FC mínima":"FC média",serie:fc,...pnNoiteBase(fc,nowMs)},placar:pnPlacarSeg(marc,pa,hct)};
+  // v2.88: a média do sono vem primeiro (a mínima é um minuto isolado, ruidosa); a mínima só sem nenhuma média
+  const fcMed=pnNoites(C.daily,"sleepHr",nowMs),fc=fcMed.length?fcMed:pnNoites(C.daily,"sleepHrMin",nowMs);
+  return {marc,pa,hct,fc:{campo:fcMed.length?"FC média":"FC mínima",serie:fc,...pnNoiteBase(fc,nowMs)},placar:pnPlacarSeg(marc,pa,hct)};
 }
 const pnUn=u=>u?" "+u:"";
 function pnInsightsSeg(sg,nowMs){
@@ -4286,7 +4290,7 @@ function pnAntesDepoisData(ctl,tMud,dias,nowMs){
   const pes=pnPesagens(C.biometrics,nowMs);lado("Peso","kg",pes.map(p=>({t:p.t,v:p.v})),1);
   const pa=(C.pressures||[]).filter(p=>p&&!p.spot&&p.sys!=null&&p.date).map(p=>({t:+new Date(p.date),s:+p.sys,d:+p.dia}));
   lado("PA sistólica","mmHg",pa.map(p=>({t:p.t,v:p.s})),0);lado("PA diastólica","mmHg",pa.map(p=>({t:p.t,v:p.d})),0);
-  const fc=pnNoites(C.daily,"sleepHrMin",nowMs);lado("FC mínima no sono","bpm",fc,0);
+  const fc=pnNoites(C.daily,"sleepHr",nowMs);lado("FC média no sono","bpm",fc,0);
   const hrv=pnNoites(C.daily,"sleepHrv",nowMs);lado("HRV no sono","ms",hrv,0);
   const cat=pnLabCat(C),labs=(C.labs||[]).filter(l=>l&&l.date).map(l=>({...l,t:pnNoon(l.date.slice(0,10))})).sort((a,b)=>a.t-b.t);
   const ex=[];cat.filter(m=>m.tracked).forEach(m=>{
@@ -4339,8 +4343,8 @@ function pnRecup(trk,F,nowMs){
   const v=TRK.volumeBy(fins,X,nowMs-10*PN_DAY,nowMs+1),M=(F&&F.musculos)||{};
   return Object.keys(v).filter(m=>v[m]>0).map(m=>{const r=TRK.recoveryDebt(m,fins,nowMs,X,params);return {m,nome:(M[m]||{}).nome||m,score:r.score,faixa:r.faixa};}).sort((a,b)=>a.score-b.score);
 }
-// noites no formato do Tracker ({dia:{fcMin}}) a partir do diário do Control
-const pnNoitesTrk=daily=>{const o={};Object.keys(daily||{}).forEach(k=>{const d=daily[k];if(d&&d.sleepHrMin!=null)o[k]={fcMin:+d.sleepHrMin};});return o;};
+// noites no formato do Tracker ({dia:{fc}}, FC média do sono, como o trFcTrigger desde o Tracker v3.74) a partir do diário do Control
+const pnNoitesTrk=daily=>{const o={};Object.keys(daily||{}).forEach(k=>{const d=daily[k];if(d&&d.sleepHr!=null)o[k]={fc:+d.sleepHr};});return o;};
 // Placar de treino: força 40 · volume 30 · carga 15 · consistência 15
 function pnPlacarTre(anc,vol,carga,n28,meta){
   const partes=[],lin=(x,a,b)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
@@ -4389,7 +4393,7 @@ function pnInsightsTre(tr,cp,nowMs){
 }
 
 // ============================================================
-// F4 — sono e prontidão (pura). Noites = diário do Control (sleepH, sleepBed, sleepHrMin, sleepHrv, sleepSpo2Min…).
+// F4 — sono e prontidão (pura). Noites = diário do Control (sleepH, sleepBed, sleepHr, sleepHrv, sleepSpo2Min…).
 // ============================================================
 const PN_SONO={meta:7,curto:6,minBase:14};
 // base pessoal até o dia anterior a k (60 noites, ≥ 14): {media, dp}
@@ -4398,14 +4402,15 @@ function pnBaseAte(serie,k){
   const m=b.reduce((s,x)=>s+x.v,0)/b.length,sd=Math.sqrt(b.reduce((s,x)=>s+(x.v-m)**2,0)/(b.length-1));
   return sd?{media:m,dp:sd}:null;
 }
-// Prontidão de um dia (0–100) = média dos componentes disponíveis (≥ 2): HRV (50 + 20·z), FC mínima (50 − 20·z),
+// Prontidão de um dia (0–100) = média dos componentes disponíveis (≥ 2): HRV (50 + 20·z), FC média no sono (50 − 20·z; até a
+// v2.87 era a mínima, trocada por ser um minuto isolado e ruidoso),
 // sono (5 h = 0 → 8 h = 100). → {v, comp:{hrv,fc,sono}} ou null
 function pnProntidao(daily,k){
   const d=(daily||{})[k];if(!d)return null;
   const comp={};const clamp=x=>Math.max(0,Math.min(100,x));
-  const hrvS=pnNoites(daily,"sleepHrv",PN_FIM),fcS=pnNoites(daily,"sleepHrMin",PN_FIM);   // série inteira (memorizada); pnBaseAte só usa as noites antes de k
+  const hrvS=pnNoites(daily,"sleepHrv",PN_FIM),fcS=pnNoites(daily,"sleepHr",PN_FIM);   // série inteira (memorizada); pnBaseAte só usa as noites antes de k
   if(d.sleepHrv!=null){const b=pnBaseAte(hrvS,k);if(b)comp.hrv={v:clamp(50+20*(d.sleepHrv-b.media)/b.dp),z:(d.sleepHrv-b.media)/b.dp,val:+d.sleepHrv,base:b.media};}
-  if(d.sleepHrMin!=null){const b=pnBaseAte(fcS,k);if(b)comp.fc={v:clamp(50-20*(d.sleepHrMin-b.media)/b.dp),z:(d.sleepHrMin-b.media)/b.dp,val:+d.sleepHrMin,base:b.media};}
+  if(d.sleepHr!=null){const b=pnBaseAte(fcS,k);if(b)comp.fc={v:clamp(50-20*(d.sleepHr-b.media)/b.dp),z:(d.sleepHr-b.media)/b.dp,val:+d.sleepHr,base:b.media};}
   if(d.sleepH!=null)comp.sono={v:clamp((d.sleepH-5)/3*100),val:+d.sleepH};
   const ks=Object.keys(comp);if(ks.length<2)return null;
   return {v:Math.round(ks.reduce((s,x)=>s+comp[x].v,0)/ks.length),comp};
@@ -4419,7 +4424,7 @@ function pnSono(ctl,nowMs){
   const sdDeitar=deitar.length>=5?Math.sqrt(deitar.reduce((s,v,_,a)=>s+(v-a.reduce((x,y)=>x+y,0)/a.length)**2,0)/(deitar.length-1)):null;
   const pront=[];for(let i=27;i>=0;i--){const k=pnAddDays(hoje,-i),p=pnProntidao(daily,k);pront.push({k,t:pnNoon(k),p});}
   const hoje1=pront.filter(x=>x.p).pop()||null;
-  const hrv=pnNoiteBase(pnNoites(daily,"sleepHrv",nowMs),nowMs),fc=pnNoiteBase(pnNoites(daily,"sleepHrMin",nowMs),nowMs);
+  const hrv=pnNoiteBase(pnNoites(daily,"sleepHrv",nowMs),nowMs),fc=pnNoiteBase(pnNoites(daily,"sleepHr",nowMs),nowMs);
   const o2=CTL.spo2Night(daily,hoje,(C.settings||{}).spo2,14);
   // semanas (segunda a domingo) com a média de horas — o heatmap de todos os anos
   const sem={};horas.forEach(x=>{const w=pnRange("semana",0,x.k).de;(sem[w]=sem[w]||[]).push(x.v);});
@@ -4449,14 +4454,14 @@ function pnSonoDesempenho(ctl,trk,nowMs){
 }
 // EV9.1 (v2.50, A1 e A2 do roadmap de evolução, Q37): sono × FC de repouso e VFC, como ASSOCIAÇÃO (não causa).
 // Sono: noturno (sleepH) e total em 24 h (noturno + cochilo, sleepNap em min). Desfechos, cada um com o próprio n:
-// VFC no sono (sleepHrv), FC mínima no sono (sleepHrMin), FC de repouso em casa (média das leituras da manhã do dia em que se
-// acorda: pressão em casa, fora as pontuais e as de consultório; período "m" ou antes das 12 h) e, à parte, a FC média
-// noturna (sleepHr). Pares = noites com o sono e o desfecho, nos últimos `dias` (padrão 180). Medida: ρ de Spearman (postos
+// VFC no sono (sleepHrv), FC média no sono (sleepHr; desde a v2.88 a principal), FC de repouso em casa (média das leituras da manhã do dia em que se
+// acorda: pressão em casa, fora as pontuais e as de consultório; período "m" ou antes das 12 h).
+// Pares = noites com o sono e o desfecho, nos últimos `dias` (padrão 180). Medida: ρ de Spearman (postos
 // médios nos empates) com IC 95% pela transformação de Fisher (aproximação); com ≥ 5 noites em cada grupo, a diferença
-// noites curtas (< 6 h) × 7 h ou mais (Welch, IC 95%). Menos de `min` pares (padrão 14, decisão do Marcel em 16/12/2026):
+// noites curtas (< 6 h) × 7 h ou mais (Welch, IC 95%). À parte, a FC mínima (sleepHrMin), como detalhe. Menos de `min` pares (padrão 14, decisão do Marcel em 16/12/2026):
 // {ok:false, n} — a tela diz "dados insuficientes".
 const PN_SONO_CARDIO={min:14,dias:180,grupoMin:5};
-const PN_SONO_DESF=[["vfc","VFC no sono","ms"],["fcMin","FC mínima no sono","bpm"],["fcRep","FC de repouso em casa (manhã)","bpm"],["fcMed","FC média noturna","bpm"]];
+const PN_SONO_DESF=[["vfc","VFC no sono","ms"],["fcMed","FC média no sono","bpm"],["fcRep","FC de repouso em casa (manhã)","bpm"],["fcMin","FC mínima no sono","bpm"]];
 function pnPostos(v){const o=v.map((x,i)=>[x,i]).sort((a,b)=>a[0]-b[0]),r=new Array(v.length);
   for(let i=0;i<o.length;){let j=i;while(j+1<o.length&&o[j+1][0]===o[i][0])j++;const m=(i+j)/2+1;for(let q=i;q<=j;q++)r[o[q][1]]=m;i=j+1;}return r;}
 function pnSpearman(xs,ys){
@@ -4506,7 +4511,7 @@ function pnSonoCardio(ctl,nowMs,opt){
       const sp=pnSpearman(pares.map(p=>p.x),pares.map(p=>p.y));
       porSono[sx]=sp?{ok:true,n,periodo,r:sp.r,ci:sp.ci,...grupo(pares)}:{ok:false,n,min:cfg.min,periodo,semVariacao:true};
     });
-    return {id,nome,un,aParte:id==="fcMed",...porSono};
+    return {id,nome,un,aParte:id==="fcMin",...porSono};
   });
   return {de,ate:hoje,noites:noites.length,comCochilo:noites.filter(x=>x.total24>x.noturno).length,linhas,cfg};
 }
@@ -4520,8 +4525,8 @@ function pnSonoCardio(ctl,nowMs,opt){
 //      inseparável quando nenhum exercício foi feito nas duas condições.
 // C1 · sono da véspera × desempenho (pnSonoDesempenho) + quantas noites curtas foram pós-plantão (os dois andam juntos).
 // C7 · recuperação percebida no pré-treino (pre.recup) × desempenho da sessão: ρ com IC, mínimo de 14 sessões.
-// A3 · pós-plantão × outros dias (fora o próprio dia do plantão): FC de repouso e pressão da manhã em casa, FC mínima no
-//      sono; diferença das médias (Welch, IC 95%) com ≥ 5 dias em cada grupo.
+// A3 · pós-plantão × outros dias (fora o próprio dia do plantão): FC de repouso e pressão da manhã em casa, FC média no
+//      sono (até a v2.87, a mínima); diferença das médias (Welch, IC 95%) com ≥ 5 dias em cada grupo.
 const PN_PLT={dias:180,min:14,grupoMin:5};
 function pnDesempSessoes(trk,nowMs){
   const fins=pnFins(trk,nowMs).slice().sort((a,b)=>a.inicio-b.inicio),hist={},out=[];
@@ -4588,12 +4593,12 @@ function pnPlantaoTreino(ctl,trk,nowMs,opt){
   // A3
   {const Tr=C.training||{},cx={anchor:Tr.anchor||null,pat:Tr.pattern&&Tr.pattern.length?Tr.pattern:CTL.TRAIN_PATTERN_DEF};
     const fcRep=pnFcRepouso(C.pressures),pa=pnPaManha(C.pressures),daily=C.daily||{},g={pos:{},out:{}};let nPlant=0;
-    const met=["fcRep","sys","dia","fcMin"];met.forEach(m=>{g.pos[m]=[];g.out[m]=[];});
+    const met=["fcRep","sys","dia","fcMed"];met.forEach(m=>{g.pos[m]=[];g.out[m]=[];});
     if(cx.anchor)for(let k=de;k<=hoje;k=pnAddDays(k,1)){
       const pl=pnPlanoDia(cx,k),ant=pnPlanoDia(cx,pnAddDays(k,-1));if(CTL.isPlantao(pl)){nPlant++;continue;}
-      const lado=CTL.isPlantao(ant)?"pos":"out",d=daily[k]||{},v={fcRep:fcRep[k],sys:pa[k]&&pa[k].sys,dia:pa[k]&&pa[k].dia,fcMin:d.sleepHrMin!=null&&isFinite(+d.sleepHrMin)?+d.sleepHrMin:null};
+      const lado=CTL.isPlantao(ant)?"pos":"out",d=daily[k]||{},v={fcRep:fcRep[k],sys:pa[k]&&pa[k].sys,dia:pa[k]&&pa[k].dia,fcMed:d.sleepHr!=null&&isFinite(+d.sleepHr)?+d.sleepHr:null};
       met.forEach(m=>{if(v[m]!=null)g[lado][m].push(v[m]);});}
-    const nomes={fcRep:["FC de repouso em casa (manhã)","bpm"],sys:["Pressão sistólica em casa (manhã)","mmHg"],dia:["Pressão diastólica em casa (manhã)","mmHg"],fcMin:["FC mínima no sono","bpm"]};
+    const nomes={fcRep:["FC de repouso em casa (manhã)","bpm"],sys:["Pressão sistólica em casa (manhã)","mmHg"],dia:["Pressão diastólica em casa (manhã)","mmHg"],fcMed:["FC média no sono","bpm"]};
     out.a3={semEscala:!cx.anchor,linhas:met.map(m=>{const a=g.pos[m],b=g.out[m],ok=a.length>=cfg.grupoMin&&b.length>=cfg.grupoMin;
       return {id:m,nome:nomes[m][0],un:nomes[m][1],nPos:a.length,nOut:b.length,ok,w:ok?pnWelch(a,b):null};})};}
   return out;
@@ -4604,7 +4609,7 @@ function pnPlacarSono(sn){
   if(sn.media7!=null&&sn.n7>=3)partes.push({nome:"Duração (7 d)",pts:40*lin(sn.media7,5,7),max:40,txt:pnF(sn.media7,1)+" h por noite"});
   if(sn.sdDeitar!=null)partes.push({nome:"Regularidade",pts:20*(1-lin(sn.sdDeitar,30,90)),max:20,txt:"horário de deitar ± "+pnF(sn.sdDeitar,0)+" min"});
   if(sn.hrv.z!=null)partes.push({nome:"HRV",pts:20*lin(sn.hrv.z,-2,-0.5),max:20,txt:pnF(sn.hrv.avg7,0)+" ms (base "+pnF(sn.hrv.base,0)+", z "+pnF(sn.hrv.z,1,true)+")"});
-  if(sn.fc.z!=null)partes.push({nome:"FC mínima",pts:20*(1-lin(sn.fc.z,0.5,2)),max:20,txt:pnF(sn.fc.avg7,0)+" bpm (base "+pnF(sn.fc.base,0)+", z "+pnF(sn.fc.z,1,true)+")"});
+  if(sn.fc.z!=null)partes.push({nome:"FC média no sono",pts:20*(1-lin(sn.fc.z,0.5,2)),max:20,txt:pnF(sn.fc.avg7,0)+" bpm (base "+pnF(sn.fc.base,0)+", z "+pnF(sn.fc.z,1,true)+")"});
   const max=partes.reduce((a,x)=>a+x.max,0);if(!max)return null;
   const v=Math.round(partes.reduce((a,x)=>a+x.pts,0)/max*100);
   return {v,estado:v>=75?"ok":v>=50?"at":"fo",partes};
@@ -4613,7 +4618,7 @@ function pnInsightsSono(sn,sd,nowMs){
   const out=[];
   // I13: prontidão do dia mais recente
   const h=sn.hoje;
-  if(h){const c=h.p.comp,ev=[];if(c.hrv)ev.push("HRV "+pnF(c.hrv.val,0)+" ms (base "+pnF(c.hrv.base,0)+")");if(c.fc)ev.push("FC mín. "+pnF(c.fc.val,0)+" (base "+pnF(c.fc.base,0)+")");if(c.sono)ev.push("sono "+pnF(c.sono.val,1)+" h");
+  if(h){const c=h.p.comp,ev=[];if(c.hrv)ev.push("HRV "+pnF(c.hrv.val,0)+" ms (base "+pnF(c.hrv.base,0)+")");if(c.fc)ev.push("FC média "+pnF(c.fc.val,0)+" (base "+pnF(c.fc.base,0)+")");if(c.sono)ev.push("sono "+pnF(c.sono.val,1)+" h");
     const baixos=pnLast3(sn.pront);
     out.push({id:"I13",dom:"son",nivel:h.p.v<40?"at":h.p.v>=60?"ok":"nt",conf:Object.keys(c).length===3?2:1,tela:"son",serie:sn.pront.filter(x=>x.p).map(x=>x.p.v),
       frase:"Prontidão *"+h.p.v+"* em "+pnFmtDate(h.k)+(baixos>=3?" — *3 dias seguidos abaixo de 50*.":h.p.v<40?": abaixo da sua base.":h.p.v>=60?": acima da base.":"."),ev,
@@ -5334,7 +5339,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="2.87";
+const APP_VERSION="2.88";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -5372,7 +5377,7 @@ const VIEWS=[
   {id:"tre",nome:"Treino",ico:"tre",grupo:"treino",fase:"F4",q:"Estou ficando mais forte (ou mantendo em déficit) e recuperando?",fontes:["treinos","series","peso"],
     vem:["e1RM dos âncoras e força relativa (e1RM ÷ peso)","Séries por músculo contra a faixa","Carga interna, ACWR e dívida de recuperação"]},
   {id:"son",nome:"Sono e prontidão",ico:"son",grupo:"saude",fase:"F4",q:"Estou recuperado? O sono pesa no treino?",fontes:["sono","hrv","spo2","treinos"],
-    vem:["Índice de prontidão diário (HRV, FC mínima e sono contra a linha de base)","Heatmap de todos os anos de sono","Sono da véspera × desempenho"]},
+    vem:["Índice de prontidão diário (HRV, FC média no sono e sono contra a linha de base)","Heatmap de todos os anos de sono","Sono da véspera × desempenho"]},
   {id:"ade",nome:"Adesão",ico:"ade",grupo:"treino",fase:"F5",q:"Onde estou falhando e quanto isso custa?",fontes:["diario","dieta","eaa","glp1","treinos"],
     vem:["Calendário com uma trilha por hábito","Sequências e a trilha que mais caiu","Hábito e resultado (associação, não causa)"]},
   {id:"lin",nome:"Linha do tempo",ico:"lin",grupo:"saude",fase:"F3",sep:"Ferramentas",q:"O que aconteceu quando?",fontes:["mudancas","exames","doacoes","consultas","eaa","glp1"],
@@ -5926,7 +5931,7 @@ function drawSeg(){
 
 // ---------------- tela Linha do tempo (F3.3) ----------------
 let selChg=null,linMedida="peso";
-const LIN_MEDIDAS=[["peso","Peso de tendência"],["pa","PA sistólica"],["hct","Hematócrito"],["fc","FC mínima no sono"]];
+const LIN_MEDIDAS=[["peso","Peso de tendência"],["pa","PA sistólica"],["hct","Hematócrito"],["fc","FC média no sono"]];
 const FASE_COR={blast:"rgba(209,116,13,.35)",cruise:"rgba(79,141,239,.30)",trt:"rgba(0,167,139,.30)",pct:"rgba(194,103,191,.30)",off:"rgba(107,115,128,.30)"};
 function linRange(){const r=range(),tRef=tRefOf(r),de=pnNoon(r.de);return {de:Math.min(de,tRef-180*PN_DAY),ate:tRef,curto:tRef-de<180*PN_DAY};}
 function viewLin(){
@@ -5973,7 +5978,7 @@ function drawLin(){
   if(linMedida==="peso"){const p=pnPeso(c&&c.biometrics,ate,c&&c.settings&&c.settings.goals);pts=p.trend;u=" kg";d=1;lbl="Peso de tendência";}
   else if(linMedida==="pa"){const p=pnPA(c,ate);pts=p?p.pts.map(x=>({t:x.t,v:x.sys})):[];u=" mmHg";lbl="PA sistólica";}
   else if(linMedida==="hct"){const m=pnMarcadores(c,ate).find(x=>x.k==="hct");pts=m?m.serie:[];u=" %";d=1;lbl="Hematócrito";}
-  else{pts=pnNoites(c&&c.daily,"sleepHrMin",ate);u=" bpm";lbl="FC mínima no sono";}
+  else{pts=pnNoites(c&&c.daily,"sleepHr",ate);u=" bpm";lbl="FC média no sono";}
   pts=pts.filter(p=>p.t>=de&&p.t<=ate);
   const marks=pnMudancas(c&&c.changes).map(m=>({t:pnNoon(m.date),lbl:"#"+m.n})).filter(m=>m.t>=de&&m.t<=ate);
   if(!pts.length){const el=document.getElementById("chLin");if(el){const g=el.getContext("2d");g.fillStyle=COR.muted;g.font="12px 'IBM Plex Sans'";g.fillText("Sem "+lbl.toLowerCase()+" no período",8,24);}return;}
@@ -6045,7 +6050,7 @@ function plantaoCard(p){
       <div><b>Plantão × desempenho por exercício</b><div>${t2}</div>${e2}</div>
       <div style="margin-top:10px"><b>Sono × desempenho</b><div>${t1}</div></div>
       <div style="margin-top:10px"><b>Recuperação percebida × desempenho</b><div class="cs">Recuperação do pré-treino no Tracker × desempenho da sessão. Mínimo de ${c7.min} sessões.</div><div>${t7}</div></div>
-      <div style="margin-top:10px"><b>Plantão × FC e pressão</b><div class="cs">Dia seguinte ao plantão (pelo ciclo do Control) × outros dias, fora o próprio dia do plantão; FC e pressão da manhã em casa e FC mínima da noite.</div>${t3}</div>
+      <div style="margin-top:10px"><b>Plantão × FC e pressão</b><div class="cs">Dia seguinte ao plantão (pelo ciclo do Control) × outros dias, fora o próprio dia do plantão; FC e pressão da manhã em casa e FC média da noite.</div>${t3}</div>
     </div></div>`;
 }
 function drawTre(){
@@ -6079,16 +6084,16 @@ function viewSon(){
   return `<div class="g12">${semDados()}${fresCard("son")}
     <div class="card c12 kpis">
       ${kpiH("Placar de sono",pl?String(pl.v):"—","de 100",pl?`<span class="state ${pl.estado}">${NIVEL_LBL[pl.estado]}</span>`:"sem dado do relógio")}
-      ${kpiH("Prontidão",h?String(h.p.v):"—","de 100",h?pnFmtDate(h.k):"precisa de 2 de 3: HRV, FC mínima, sono")}
+      ${kpiH("Prontidão",h?String(h.p.v):"—","de 100",h?pnFmtDate(h.k):"precisa de 2 de 3: HRV, FC média no sono, sono")}
       ${kpiH("Sono (7 d)",sn.media7!=null?pnF(sn.media7,1):"—","h",sn.n7?sn.n7+" noites"+(sn.sdDeitar!=null?" · deitar ± "+pnF(sn.sdDeitar,0)+" min":""):"sem noites")}
       ${kpiH("HRV (7 d)",sn.hrv.avg7!=null?pnF(sn.hrv.avg7,0):"—","ms",sn.hrv.base!=null?"base "+pnF(sn.hrv.base,0)+" · z "+pnF(sn.hrv.z,1,true):"base precisa de 14 noites")}
       ${kpiH("SpO2 (14 d)",sn.o2?sn.o2.nLow+" de "+sn.o2.n:"—","",sn.o2?"noites com mínima < "+sn.o2.cut+"% (relógio)":"sem SpO2")}
     </div>
-    <div class="card c8"><h2>Prontidão</h2><div class="cs">Índice diário dos últimos 28 dias: HRV e FC mínima contra a sua base (60 noites antes) e as horas de sono. Âmbar abaixo de 50.</div>
-      ${sn.pront.some(x=>x.p)?`<div class="chartbox" style="height:220px"><canvas id="chSonPront" role="img" aria-label="Prontidão diária"></canvas></div>`:`<div class="empty">Precisa de pelo menos 2 de 3 (HRV, FC mínima, sono) e 14 noites de base.</div>`}</div>
+    <div class="card c8"><h2>Prontidão</h2><div class="cs">Índice diário dos últimos 28 dias: HRV e FC média no sono contra a sua base (60 noites antes) e as horas de sono. Âmbar abaixo de 50.</div>
+      ${sn.pront.some(x=>x.p)?`<div class="chartbox" style="height:220px"><canvas id="chSonPront" role="img" aria-label="Prontidão diária"></canvas></div>`:`<div class="empty">Precisa de pelo menos 2 de 3 (HRV, FC média no sono, sono) e 14 noites de base.</div>`}</div>
     <div class="c4" style="display:flex;flex-direction:column;gap:14px">
       <div class="card"><h2>Hoje, por componente</h2><div class="cs">${h?pnFmtDate(h.k)+" · cada um de 0 a 100 (50 = na sua base)":"sem dado"}</div>
-        ${h?`<div class="rows">${cmp("HRV",comp.hrv,comp.hrv?pnF(comp.hrv.val,0)+" ms · base "+pnF(comp.hrv.base,0):"")}${cmp("FC mínima",comp.fc,comp.fc?pnF(comp.fc.val,0)+" bpm · base "+pnF(comp.fc.base,0):"")}${cmp("Sono",comp.sono,comp.sono?pnF(comp.sono.val,1)+" h":"")}</div>`:""}</div>
+        ${h?`<div class="rows">${cmp("HRV",comp.hrv,comp.hrv?pnF(comp.hrv.val,0)+" ms · base "+pnF(comp.hrv.base,0):"")}${cmp("FC média",comp.fc,comp.fc?pnF(comp.fc.val,0)+" bpm · base "+pnF(comp.fc.base,0):"")}${cmp("Sono",comp.sono,comp.sono?pnF(comp.sono.val,1)+" h":"")}</div>`:""}</div>
       <div class="card"><h2>De onde vem o placar</h2>${placarCard(pl,"Sem dado do relógio.")}</div>
     </div>
     <div class="card c12"><h2>Todos os anos de sono</h2><div class="cs">Média de horas por semana (uma linha por ano). Âmbar = menos de 6 h; azul mais forte = mais horas. ${sn.horas.length} noites.</div>
@@ -6096,9 +6101,9 @@ function viewSon(){
     <div class="card c6"><h2>Sono da véspera × desempenho</h2><div class="cs">Cada ponto é um treino: horas dormidas na noite anterior × desempenho (e1RM contra a mediana dos 60 dias antes)</div>
       ${sd.pares.length?`<div class="chartbox" style="height:220px"><canvas id="chSonDes" role="img" aria-label="Sono e desempenho"></canvas></div>
       <div class="cs" style="margin:8px 0 0">${sd.dif?`Menos de 6 h × 7 h ou mais: <b>${pnF(sd.dif.d,1,true)} p.p.</b> (IC 95% ${pnF(sd.dif.ci[0],1)} a ${pnF(sd.dif.ci[1],1)}) · ${sd.dif.nCurto} × ${sd.dif.nBom} treinos · associação, não causa`:`${sd.pares.length} treinos com sono anotado; a comparação precisa de 20 e 5 em cada grupo.`}</div>`:`<div class="empty">Sem treinos com sono anotado na noite anterior.</div>`}</div>
-    <div class="card c6"><h2>HRV e FC mínima</h2><div class="cs">Últimos 90 dias (dois gráficos, cada um na sua escala)</div>
+    <div class="card c6"><h2>HRV e FC média no sono</h2><div class="cs">Últimos 90 dias (dois gráficos, cada um na sua escala)</div>
       <div class="chartbox" style="height:110px"><canvas id="chSonHrv" role="img" aria-label="HRV no sono"></canvas></div>
-      <div class="chartbox" style="height:110px;margin-top:8px"><canvas id="chSonFc" role="img" aria-label="FC mínima no sono"></canvas></div></div>
+      <div class="chartbox" style="height:110px;margin-top:8px"><canvas id="chSonFc" role="img" aria-label="FC média no sono"></canvas></div></div>
     ${sonoCardioCard(pnSonoCardio(c,tRef))}
     <div class="card c12"><h2>O que os dados dizem sobre sono e prontidão</h2><div class="cs">Até ${pnFmtDate(pnKey(tRef))}</div>${insBlock(insAll,Date.now())}</div>
   </div>`;
@@ -6117,7 +6122,7 @@ function sonoCardioCard(sc){
   return `<div class="card c12"><h2>Sono × FC e VFC · associação</h2>
     <div class="cs">Correlação de postos (ρ, de −1 a 1) entre as horas de sono e cada medida da mesma noite; a FC de repouso é a da pressão em casa na manhã em que se acorda. Últimos ${sc.cfg.dias} dias: ${sc.noites} noites com sono, ${sc.comCochilo} com cochilo. Cada célula usa só as noites com as duas medidas (n); com menos de ${sc.cfg.min} pares, não há medida. Associação, não causa: sono e FC mudam juntos com treino, plantão, doença e protocolo.</div>
     <table class="stab"><thead><tr><th>Medida</th><th>Sono noturno</th><th>Sono em 24 h (com cochilos)</th></tr></thead><tbody>${princ.map(linha).join("")}
-    <tr><td colspan="3"><small>À parte: a FC média noturna não é FC de repouso (inclui os despertares e o sono leve).</small></td></tr>${parte.map(linha).join("")}</tbody></table></div>`;
+    <tr><td colspan="3"><small>À parte, como detalhe: a FC mínima é um minuto isolado da noite e muda muito de uma noite para outra.</small></td></tr>${parte.map(linha).join("")}</tbody></table></div>`;
 }
 // EV9.2 (v2.60): cartão "Alimentação e resultado · associação" — B1 calorias × peso, B3 adesão × cintura, B7 plantão × consumo
 function alimCard(a){
@@ -6147,17 +6152,17 @@ function drawSon(){
   if(pr.some(x=>x.p))mkChart("chSonPront",{type:"bar",data:{labels:pr.map(x=>pnFmtDay(x.k)),datasets:[{label:"Prontidão",data:pr.map(x=>x.p?x.p.v:null),
     backgroundColor:pr.map(x=>x.p&&x.p.v<50?COR.amber:"rgba(194,103,191,.8)"),borderRadius:3,borderSkipped:"bottom"}]},
     options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false},ticks:{color:COR.tick,maxTicksLimit:8,maxRotation:0,font:{family:"'IBM Plex Mono',monospace"}}},y:yNum(0,{min:0,max:100})},
-      plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{label:it=>{const p=pr[it.dataIndex].p;if(!p)return "";const c=p.comp;return [" Prontidão "+p.v].concat(c.hrv?[" HRV "+Math.round(c.hrv.v)]:[],c.fc?[" FC mín. "+Math.round(c.fc.v)]:[],c.sono?[" Sono "+Math.round(c.sono.v)]:[]);}}}}}});
+      plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{label:it=>{const p=pr[it.dataIndex].p;if(!p)return "";const c=p.comp;return [" Prontidão "+p.v].concat(c.hrv?[" HRV "+Math.round(c.hrv.v)]:[],c.fc?[" FC média "+Math.round(c.fc.v)]:[],c.sono?[" Sono "+Math.round(c.sono.v)]:[]);}}}}}});
   if(sd.pares.length)mkChart("chSonDes",{type:"scatter",data:{datasets:[{label:"Treinos",data:sd.pares.map(p=>({x:p.sono,y:p.des,k:p.k})),
     backgroundColor:sd.pares.map(p=>p.sono<6?COR.amber:COR.s1),pointRadius:4,pointHoverRadius:6}]},
     options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{color:COR.grid},ticks:{color:COR.tick,callback:v=>pnF(v,0)+" h"},title:{display:true,text:"sono na noite anterior",color:COR.tick}},
       y:yNum(0,{title:{display:true,text:"desempenho (%)",color:COR.tick}})},
       plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{label:it=>{const p=it.raw;return " "+pnFmtDate(p.k)+" · "+pnF(p.x,1)+" h · "+pnF(p.y,1,true)+"%";}}}}}});
   const de=tRef-90*PN_DAY;
-  [["chSonHrv","sleepHrv",COR.s3," ms"],["chSonFc","sleepHrMin",COR.s5," bpm"]].forEach(([id,fld,cl,u])=>{
+  [["chSonHrv","sleepHrv",COR.s3," ms"],["chSonFc","sleepHr",COR.s5," bpm"]].forEach(([id,fld,cl,u])=>{
     const pts=pnNoites(c.daily,fld,tRef).filter(x=>x.t>=de);
-    if(!pts.length){const el=document.getElementById(id);if(el){const g=el.getContext("2d");g.fillStyle=COR.muted;g.font="12px 'IBM Plex Sans'";g.fillText("Sem "+(fld==="sleepHrv"?"HRV":"FC mínima")+" no período",8,20);}return;}
-    mkChart(id,{type:"line",data:{datasets:[{label:fld==="sleepHrv"?"HRV":"FC mínima",data:pts.map(x=>({x:x.t,y:x.v})),borderColor:cl,backgroundColor:cl,borderWidth:1.5,pointRadius:1.5,tension:.25}]},
+    if(!pts.length){const el=document.getElementById(id);if(el){const g=el.getContext("2d");g.fillStyle=COR.muted;g.font="12px 'IBM Plex Sans'";g.fillText("Sem "+(fld==="sleepHrv"?"HRV":"FC média no sono")+" no período",8,20);}return;}
+    mkChart(id,{type:"line",data:{datasets:[{label:fld==="sleepHrv"?"HRV":"FC média",data:pts.map(x=>({x:x.t,y:x.v})),borderColor:cl,backgroundColor:cl,borderWidth:1.5,pointRadius:1.5,tension:.25}]},
       options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"nearest",axis:"x",intersect:false},scales:{x:{...xTempo(de,tRef),ticks:{display:id==="chSonFc",color:COR.tick,maxTicksLimit:6,maxRotation:0,font:{family:"'IBM Plex Mono',monospace"},callback:v=>pnFmtDay(pnKey(v))}},y:yNum(0,{grace:"10%",ticks:{color:COR.tick,maxTicksLimit:3,font:{family:"'IBM Plex Mono',monospace"}}})},
         plugins:{legend:{display:false},tooltip:{...tipBase,callbacks:{title:it=>it.length?pnFmtDate(pnKey(it[0].parsed.x)):"",label:it=>" "+it.dataset.label+"  "+pnF(it.parsed.y,0)+u}}}}});
   });
