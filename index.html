@@ -352,11 +352,11 @@ ul.plain li{margin:3px 0}
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="iaDlg" aria-labelledby="iaDlgT"><h2 id="iaDlgT">Prévia</h2><div class="cs iamet"></div><textarea readonly rows="16" aria-label="O que será enviado"></textarea>
   <div class="row"><button type="button" class="btn pri" data-ia="ok">Enviar</button><button type="button" class="btn" data-ia="no">Cancelar</button></div></dialog>
-<div id="verFooter" hidden>Painel · v2.86</div>
+<div id="verFooter" hidden>Painel · v2.87</div>
 
 <!-- Contas puras do Control (cópia gerada por scripts/calc-sync.mjs — não editar) -->
 <script id="calc-control">
-// GERADO por scripts/calc-sync.mjs a partir do Control v8.63 — não editar à mão.
+// GERADO por scripts/calc-sync.mjs a partir do Control v8.64 — não editar à mão.
 var CTL=(function(){
 "use strict";
 "use strict";
@@ -1782,6 +1782,12 @@ function orientNorm(o){
     return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d?v:null;};
   return {id:String(o.id||""),texto,quem:Object.prototype.hasOwnProperty.call(ORIENT_QUEM,o.quem)?o.quem:"outro",prazo:dk(o.prazo),feito:dk(o.feito)};
 }
+// CX-199 (v8.64): contagem do histórico pelas orientações normalizadas (orientNorm), a mesma base de orientPendentes:
+// "feito" com data inexistente não conta como feita. → "" sem orientação válida; "1 orientação (0 feitas)"
+function orientResumoTxt(orient){
+  const l=(Array.isArray(orient)?orient:[]).map(orientNorm).filter(Boolean);if(!l.length)return "";
+  const f=l.filter(o=>o.feito).length;return l.length+" orientaç"+(l.length>1?"ões":"ão")+" ("+f+" feita"+(f===1?"":"s")+")";
+}
 // pendentes (sem "feito") de todas as consultas ou de uma especialidade; atrasada = prazo antes de hoje; ordem: prazo, depois data
 function orientPendentes(consults,esp,hoje){
   const out=[];
@@ -1989,7 +1995,7 @@ const LAB_CAT=[
   ["psa","PSA total","cor","ng/mL",[null,4],2]
 ];
 const RETEST_BY_TIER={1:120,2:180,3:365};
-;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,DESTAQUE_DISP_DIAS,DESTAQUE_MAX,DESTAQUE_RITMO,DESTAQUE_TIPOS,DIET_AVAL,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,ORIENT_QUEM,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,adesaoJanela,adhSemanas,ageAt,aguaDiasComRegistro,aguaDoDia,aguaMetaEm,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,consultaAnterior,cycleStrip,dNum,daysSince,destaqueHabitos,destaquePeso,destaqueProt,destaqueSono,destaqueTreino,destaquesEscolhe,dietStatusEf,dietaAguaCopia,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaSoAvalDieta,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fichaDoDia,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,orientNorm,orientPendentes,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,pesoUltimoDia,primeiroRegistro,protDiaEstado,protJulga,protUltimoComMeta,proteinDay,proteinTarget,protoSummary,psaTrend,pulsoDoDieta,pulsoEm,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,temasParaLevar,toCanon,tolPending,tolSummary,trackerLogPatch,trainLetras,treinosNoPlano,trkConcAplica,trkConflita,trkDetalhar,trkIds,trkMantido,trkSessoesDia,trkSig,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
+;return {APOB_TARGETS,AVISOS_PADRAO,AVISO_DIAS,AV_MEDIDAS,AV_METODOS,BIO_F,BIO_FMT,BIO_HIST,BIO_SEG,CARDIO_DISP,CARDIO_SX,CEIL_PRONE,CHANGE_KINDS,DESTAQUE_DISP_DIAS,DESTAQUE_MAX,DESTAQUE_RITMO,DESTAQUE_TIPOS,DIET_AVAL,EXPORT_ARRAYS,FOTO_LIXO_DIAS,GOAL_KEYS,LAB_CAT,LAB_GROUPS,LAB_PLAUS,LAB_UNITS,LAUDO_FMT,LDL_TARGETS,MRPA_PROTOS,ORIENT_QUEM,PA_FMT,PA_RULE,RETEST_BY_TIER,SLEEP_RULE,SONO_FMT,SONO_ONLY_K,SONO_SLEEP_K,SONO_VIT_K,TEMA_ESP,TRAIN_PATTERN_DEF,TRAIN_PATTERN_OLD,UNIT_EQ,UNIT_EQ_K,UNIT_SCALE,ZOOM_PRESETS,addDaysKey,adesaoJanela,adhSemanas,ageAt,aguaDiasComRegistro,aguaDoDia,aguaMetaEm,apoRatio,avCampos,avComparar,avDatas,avDoDia,avEscolha,avNome,avNum,avPerto,avSerie,avUltimas,avisoEm,bioDiff,boundDir,bpDue,bpLevel,bpProtoPick,bpSame,bpSummary,calcFreeT,canonUnit,cardioSintomas,cloneV,compAssess,confoundClusters,consultaAnterior,cycleStrip,dNum,daysSince,destaqueHabitos,destaquePeso,destaqueProt,destaqueSono,destaqueTreino,destaquesEscolhe,dietStatusEf,dietaAguaCopia,dietaDiaFechado,dietaKcal,dietaLogPatch,dietaPlano,dietaProtCopia,dietaProtEm,dietaSoAvalDieta,dietaTemAnot,donBefore,donationStatus,doseStreak,egfrCr,egfrCrCys,egfrCys,egfrPanel,exportCounts,fichaDoDia,fotoCaminho,fotoLixeira,fotoMetaNova,fotoPlano,fromCanon,goalDerive,goalFromPair,goalImplication,hctTrend,hmMin,homaIR,ironAssess,isKeyedArr,isObj,isPlantao,keyOfRec,labRepairs,lastLetterDay,laudoDiff,laudoFactor,lipidLevel,liverPattern,merge3,mrpaPeriod,mrpaSummary,orientNorm,orientPendentes,orientResumoTxt,paHm,parseBio,parseLabInput,parseLaudo,parseOmronCsv,parsePa,parseSono,pesoUltimoDia,primeiroRegistro,protDiaEstado,protJulga,protUltimoComMeta,proteinDay,proteinTarget,protoSummary,psaTrend,pulsoDoDieta,pulsoEm,pushAgenda,refStatus,regimeShifts,retestDue,retestFor,ruleConflicts,same,sameRegime,sameUnit,scheduleDiff,shKey,shLocal,shMs,shOffset,sleepNights,sleepVitals,sonoPlan,spo2Night,stableStr,stopGapDays,suppReqIds,suppScheduleAt,temaAberto,temasDe,temasParaLevar,toCanon,tolPending,tolSummary,trackerLogPatch,trainLetras,treinosNoPlano,trkConcAplica,trkConflita,trkDetalhar,trkIds,trkMantido,trkSessoesDia,trkSig,unitFactor,unitKey,unitSuggest,unwrapImport,weeklyDoseVec,weightRate,zoomMinDays,zoomPresets,zoomWindow};
 })();
 </script>
 
@@ -4459,7 +4465,10 @@ function pnSpearman(xs,ys){
   let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){const a=rx[i]-mx,b=ry[i]-my;sxy+=a*b;sxx+=a*a;syy+=b*b;}
   if(!sxx||!syy)return null;
   const r=Math.max(-1,Math.min(1,sxy/Math.sqrt(sxx*syy)));
-  const ci=n>3?(()=>{const z=Math.atanh(Math.max(-0.999999,Math.min(0.999999,r))),h=1.96/Math.sqrt(n-3);return [Math.tanh(z-h),Math.tanh(z+h)];})():null;
+  // CX-181 (v2.87): ρ = ±1 usa o limite da transformação de Fisher (atanh(±1) = ±∞ → IC [±1, ±1]); nos outros casos o IC
+  // nunca deixa o coeficiente de fora (arredondamento perto de ±1) e fica em [−1, 1]
+  const ci=n>3?(()=>{if(Math.abs(r)>=1)return [r,r];const z=Math.atanh(r),h=1.96/Math.sqrt(n-3);
+    return [Math.max(-1,Math.min(r,Math.tanh(z-h))),Math.min(1,Math.max(r,Math.tanh(z+h)))];})():null;
   return {r,ci};
 }
 function pnFcRepouso(pressures){
@@ -4568,9 +4577,9 @@ function pnPlantaoTreino(ctl,trk,nowMs,opt){
   // do pnSonoDesempenho (≥ 20 pares e ≥ 5 em cada grupo)
   {const daily=C.daily||{},pr=des.filter(x=>daily[x.k]&&daily[x.k].sleepH!=null&&isFinite(+daily[x.k].sleepH)).map(x=>({k:x.k,sono:+daily[x.k].sleepH,des:x.des,pos:ehPos(x.s)}));
     const curto=pr.filter(p=>p.sono<PN_SONO.curto),bom=pr.filter(p=>p.sono>=PN_SONO.meta);
-    let dif=null;
-    if(pr.length>=20&&curto.length>=5&&bom.length>=5){const w=pnWelch(curto.map(p=>p.des),bom.map(p=>p.des));if(w&&!w.semVariacao)dif={d:w.d,ci:w.ci,nCurto:w.nA,nBom:w.nB,mCurto:w.mA,mBom:w.mB};}
-    out.c1={n:pr.length,dif,nCurto:curto.length,curtoPos:curto.filter(p=>p.pos).length,nPos:pr.filter(p=>p.pos).length};}
+    let dif=null,semVariacao=false;   // CX-189 (v2.87): mínimos atingidos, mas desempenho igual em todos: sem variação, não "faltam treinos"
+    if(pr.length>=20&&curto.length>=5&&bom.length>=5){const w=pnWelch(curto.map(p=>p.des),bom.map(p=>p.des));if(w&&w.semVariacao)semVariacao=true;else if(w)dif={d:w.d,ci:w.ci,nCurto:w.nA,nBom:w.nB,mCurto:w.mA,mBom:w.mB};}
+    out.c1={n:pr.length,dif,semVariacao,nCurto:curto.length,curtoPos:curto.filter(p=>p.pos).length,nPos:pr.filter(p=>p.pos).length};}
   // C7
   {const pares=des.filter(x=>x.s.pre&&x.s.pre.recup!=null&&isFinite(+x.s.pre.recup)).map(x=>({k:x.k,x:+x.s.pre.recup,y:x.des,pos:ehPos(x.s)}));
     const n=pares.length,b={n,min:cfg.min,nPos:pares.filter(p=>p.pos).length,periodo:n?{de:pares[0].k,ate:pares[n-1].k}:null,ok:false};
@@ -5076,7 +5085,10 @@ function pnRelNutri(ctl,dta,nowMs,dias){
 // emitir = guardar o relatório exatamente como está (texto e seções), com período, destino, fontes (o _syncTs de cada app
 // lido) e a data de emissão; corrigir um dado depois não muda o emitido. id único por emissão.
 function pnEmitir(doc,rel,info,nowMs){
-  const o=pnDocNorm(doc),i=info||{},id=i.id||("r"+nowMs.toString(36));
+  // CX-196 (v2.87): o id leva um sufixo aleatório: duas emissões no mesmo milissegundo, em aparelhos diferentes, não se
+  // sobrescrevem na mescla (antes o id era só o horário)
+  const o=pnDocNorm(doc),i=info||{},rnd=()=>{try{const a=new Uint32Array(2);globalThis.crypto.getRandomValues(a);return a[0].toString(36)+a[1].toString(36);}catch(e){return Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);}};
+  let id=i.id;while(!id||(!i.id&&o.emitidos[id]))id="r"+nowMs.toString(36)+"-"+rnd();
   const copia=JSON.parse(JSON.stringify(rel));
   o.emitidos[id]={id,tipo:i.tipo||"med",dias:i.dias||null,titulo:copia.titulo,periodo:copia.periodo,rel:copia,texto:pnRelTexto(copia),
     ia:i.ia||null,fontes:{...(i.fontes||{})},emitidoEm:nowMs,em:nowMs};
@@ -5322,7 +5334,7 @@ pnSonoDesempenho=pnMemo(pnSonoDesempenho);pnDietaDias=pnMemo(pnDietaDias);pnDiet
 // Só LÊ control_data, tracker_data e dieta_data (select). Nunca escreve nelas, nunca toca em chaves control_* ou tracker_*
 // do localStorage (mesma origem). Chaves próprias: painel_* ; cache dos documentos no IndexedDB "painel".
 // ============================================================
-const APP_VERSION="2.86";
+const APP_VERSION="2.87";
 const $=s=>document.querySelector(s);
 // fichas e catálogo do Tracker (cópia gerada); sem elas, treino fica de fora
 const FICHAS=(()=>{try{return JSON.parse(document.getElementById("trk-fichas").textContent);}catch(e){return null;}})();
@@ -6022,7 +6034,7 @@ function plantaoCard(p){
   else if(c2.inseparavel)t2=`<b>Não dá para separar o plantão da ficha</b>: nenhum exercício foi feito pelo menos 2 vezes nas duas condições, então qualquer diferença seria da ficha, não do plantão.`;
   else t2=`Nos ${c2.comparaveis.length} exercício(s) feitos 2 vezes ou mais nas duas condições: e1RM médio <span class="num">${pnF(c2.dif,1,true)}</span>% no pós-plantão${L(c2.comparaveis.slice(0,6).map(x=>`${esc((FICHAS&&FICHAS.exercicios&&FICHAS.exercicios[x.ex]&&FICHAS.exercicios[x.ex].nome)||x.ex)} ${pnF(x.dif,1,true)}% (${x.n[0]} × ${x.n[1]})`).join(" · "))}`;
   const e2=c2.semPos?"":L(`${c2.nPos} sessões pós-plantão (fichas: ${fx(c2.fichasPos)}) e ${c2.nOut} outras (${fx(c2.fichasOut)})${c2.mesmaFicha?` · o pós-plantão foi sempre a ficha ${esc(c2.mesmaFicha)}${c2.mesmaFichaSoPos?", que não aparece em outros dias":""}`:""} · ${c2.soPos} de ${c2.exPos} exercício(s) do pós-plantão nunca feitos em outro dia`);
-  const t1=c1.n?`${c1.dif?`Noites de menos de 6 h × 7 h ou mais: <span class="num">${pnF(c1.dif.d,1,true)}</span> p.p. (IC 95% ${pnF(c1.dif.ci[0],1)} a ${pnF(c1.dif.ci[1],1)})`:`<span class="muted">Diferença precisa de 20 treinos e 5 em cada grupo</span>`}${L(`${c1.n} treinos com o sono da véspera · ${c1.nCurto} depois de noite curta, ${c1.curtoPos} deles pós-plantão${c1.nCurto&&c1.curtoPos===c1.nCurto?": sono curto e plantão andam juntos e não se separam aqui":""}`)}`:`<span class="muted">Nenhum treino com o sono da véspera registrado.</span>`;
+  const t1=c1.n?`${c1.dif?`Noites de menos de 6 h × 7 h ou mais: <span class="num">${pnF(c1.dif.d,1,true)}</span> p.p. (IC 95% ${pnF(c1.dif.ci[0],1)} a ${pnF(c1.dif.ci[1],1)})`:c1.semVariacao?`<span class="muted">Sem diferença a medir: o desempenho não variou nos treinos dos dois grupos</span>`:`<span class="muted">Diferença precisa de 20 treinos e 5 em cada grupo</span>`}${L(`${c1.n} treinos com o sono da véspera · ${c1.nCurto} depois de noite curta, ${c1.curtoPos} deles pós-plantão${c1.nCurto&&c1.curtoPos===c1.nCurto?": sono curto e plantão andam juntos e não se separam aqui":""}`)}`:`<span class="muted">Nenhum treino com o sono da véspera registrado.</span>`;
   const t7=c7.ok?`ρ <span class="num">${pnF(c7.r,2,true)}</span>${c7.ci?` <span class="muted">(IC 95% ${pnF(c7.ci[0],2,true)} a ${pnF(c7.ci[1],2,true)})</span>`:""} · ${c7.n} sessões · ${pnFmtDate(c7.periodo.de)} a ${pnFmtDate(c7.periodo.ate)}${L(`${c7.nPos} delas pós-plantão`)}`
     :`<span class="muted">${c7.semVariacao?`sem variação numa das medidas · ${c7.n} sessões`:`dados insuficientes · ${c7.n} de ${c7.min} sessões com a recuperação do pré-treino`}</span>`;
   const t3=a3.semEscala?`<span class="muted">Sem a escala do Control (âncora do ciclo), não há como saber o dia seguinte ao plantão.</span>`
